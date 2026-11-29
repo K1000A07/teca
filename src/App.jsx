@@ -233,7 +233,7 @@ export default function App() {
       {tour && !sheet && stack.length === 1 && <Tutorial news={tour === 'news'} onDone={endTour} />}
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
-      {showEstante && <EstanteCoach onDone={estanteSeen} />}
+      {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />
     </div>

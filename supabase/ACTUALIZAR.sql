@@ -801,7 +801,9 @@ returns timestamptz language sql immutable as $$ select timestamptz 'infinity' $
 grant execute on function public.regalo_teca_hasta() to authenticated;
 
 alter table public.profiles add column if not exists primera_edicion boolean not null default false;
-alter table public.profiles add column if not exists insignia_visible boolean not null default true;
+-- Apagado por defecto: cada persona lo prende desde el tutorial o manteniendo apretada su foto
+alter table public.profiles add column if not exists insignia_visible boolean not null default false;
+alter table public.profiles alter column insignia_visible set default false;
 
 -- La persona puede sacar o poner su estante. primera_edicion no se puede cambiar desde la app (no tiene grant).
 grant update (insignia_visible) on public.profiles to authenticated;

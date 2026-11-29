@@ -35,7 +35,7 @@ export function versionEstante(d) {
   return 'base'
 }
 
-export const tieneEstante = (p) => !!p?.primera_edicion && p.insignia_visible !== false
+export const tieneEstante = (p) => !!p?.primera_edicion && p.insignia_visible === true
 export const ESTANTE_MIN = 28
 
 export function Estante({ s }) {
