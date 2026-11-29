@@ -24,7 +24,9 @@ export default async function handler(req, res) {
   if (!m.email) return res.status(200).json({ ok: false, motivo: 'El mensaje no tiene mail' })
 
   const key = process.env.BREVO_API_KEY
+  // Diagnóstico: largo y comienzo de la clave que ve Vercel (nunca la clave completa)
   if (!key) return res.status(200).json({ ok: false, motivo: 'Falta BREVO_API_KEY' })
+  const pista = `clave: ${key.length} caracteres, empieza con "${key.slice(0, 8)}"`
   const rp = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${m.user_id}&select=name`, { headers: h })
   const [p] = rp.ok ? await rp.json() : []
   const nombre = (p?.name || '').split(' ')[0]
@@ -44,7 +46,7 @@ export default async function handler(req, res) {
   if (!r?.ok) {
     // Devolver lo que dice Brevo (ej. remitente sin verificar) para verlo en el panel
     const det = r ? await r.json().catch(() => ({})) : {}
-    return res.status(200).json({ ok: false, motivo: `Brevo: ${det.message || det.code || (r ? r.status : 'sin respuesta')}` })
+    return res.status(200).json({ ok: false, motivo: `Brevo: ${det.message || det.code || (r ? r.status : 'sin respuesta')} (${pista})` })
   }
 
   await fetch(`${SUPABASE_URL}/rest/v1/contact_messages?id=eq.${id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ notified_at: new Date().toISOString() }) })
