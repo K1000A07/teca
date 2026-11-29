@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { sb } from '../supabase.js'
 import { Back, Coin, CoinPill, Icon } from '../ui.jsx'
-import { DECOS, DECO_CATS, DecoArt, placeable, decoName, takesPhoto, takesText } from '../decos.jsx'
+import { DECOS, DECO_CATS, DecoArt, GiftIcon, isGift, placeable, decoName, decoSize, takesPhoto, takesText } from '../decos.jsx'
 import { shrinkImage } from './Auth.jsx'
+import { buzz } from '../fx.js'
 
 // Acciones del modo acomodar y de la tienda
 // Si falta correr un SQL en Supabase, la base no conoce las columnas nuevas
@@ -34,6 +36,22 @@ export function useArrange(ctx) {
     setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, teca: kind, position, shelf_row: null, shelf_x: null, stacked: false } : x)))
     const { error } = await sb.from('user_decos').update({ teca: kind, position, shelf_row: null, shelf_x: null, stacked: false }).eq('id', d.id)
     if (error) say(dbMsg(error, 'No se pudo guardar la deco'))
+    else estrenar(d)
+  }
+  // Soltar una deco de la bandeja en un lugar del estante (row: estante, x: 0 a 1)
+  async function placeAt(d, kind, row, x) {
+    const position = maxPos(kind) + 10
+    const patch = { teca: kind, position, shelf_row: row, shelf_x: x, stacked: false }
+    setDecos((xs) => xs.map((y) => (y.id === d.id ? { ...y, ...patch } : y)))
+    const { error } = await sb.from('user_decos').update(patch).eq('id', d.id)
+    if (error) say(dbMsg(error, 'No se pudo guardar la deco'))
+    else estrenar(d)
+  }
+  // Las de regalo pierden el moñito la primera vez que se ponen en el estante
+  async function estrenar(d) {
+    if (!isGift(d.kind) || d.estrenada) return
+    setDecos((xs) => xs.map((y) => (y.id === d.id ? { ...y, estrenada: true } : y)))
+    await sb.from('user_decos').update({ estrenada: true }).eq('id', d.id)
   }
   async function unplace(d) {
     setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, teca: null, position: null, stacked: false, shelf_row: null, shelf_x: null } : x)))
@@ -94,7 +112,7 @@ export function useArrange(ctx) {
     const text = t.split('/').map((x) => x.trim().toUpperCase().slice(0, 14)).filter(Boolean).slice(0, 4).join('\n')
     patchDeco(d, { text: text || null })
   }
-  return { reorder, orient, place, unplace, buy, setStyle, setPhoto, stack, writeSign, move }
+  return { reorder, orient, place, placeAt, unplace, buy, setStyle, setPhoto, stack, writeSign, move }
 }
 
 function PriceChip({ n, state }) {
@@ -136,10 +154,48 @@ export function ShopTiles({ ctx, actions, kind, cat }) {
   </>)
 }
 
+// Arrastrar una deco desde la bandeja y soltarla en el estante.
+// Para los costados la bandeja se desliza; hacia arriba se agarra la deco.
+function useTrayDrag(onDrop) {
+  const [ghost, setGhost] = useState(null)
+  const dropped = useRef(0)
+  function down(e, d) {
+    if (e.button && e.button !== 0) return
+    const x0 = e.clientX, y0 = e.clientY
+    let on = false
+    const move = (ev) => {
+      const dx = ev.clientX - x0, dy = ev.clientY - y0
+      if (!on) { if (Math.hypot(dx, dy) < 8) return; if (Math.abs(dx) > Math.abs(dy)) return end(); on = true; buzz(15) }
+      ev.preventDefault()
+      setGhost({ d, x: ev.clientX, y: ev.clientY })
+    }
+    const up = (ev) => {
+      end()
+      if (!on) return
+      dropped.current = Date.now()
+      setGhost(null)
+      const rows = [...document.querySelectorAll('.case [data-row]')].map((el) => [+el.dataset.row, el.getBoundingClientRect()])
+      const tray = document.querySelector('.tray')?.getBoundingClientRect()
+      if (!rows.length || (tray && ev.clientY > tray.top)) return
+      const py = ev.clientY
+      const [row, r] = rows.find(([, b]) => py >= b.top - 10 && py <= b.bottom + 22) || rows.reduce((a, b) => (Math.abs(b[1].bottom - py) < Math.abs(a[1].bottom - py) ? b : a))
+      const w = decoSize(d.kind).w
+      const x = Math.round(Math.min(1, Math.max(0, (ev.clientX - r.left - w / 2) / r.width)) * 10000) / 10000
+      onDrop(d, row, x)
+    }
+    function end() { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
+    window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+  }
+  return { ghost, down, justDropped: () => Date.now() - dropped.current < 400 }
+}
+
 export function Tray({ ctx, actions, kind, onDone }) {
   const [tab, setTab] = useState(0)
   const [cat, setCat] = useState('plantas')
-  const loose = ctx.decos.filter((d) => placeable(d.kind) && !d.teca)
+  const fresh = (d) => isGift(d.kind) && !d.estrenada
+  const loose = ctx.decos.filter((d) => placeable(d.kind) && !d.teca).sort((x, y) => fresh(y) - fresh(x))
+  const gifts = loose.some(fresh)
+  const drag = useTrayDrag((d, row, x) => actions.placeAt(d, kind, row, x))
   const trayRef = useRef()
   // La barra negra de opciones (Toolbar) se ubica justo arriba de la bandeja, mida lo que mida.
   useEffect(() => {
@@ -159,14 +215,17 @@ export function Tray({ ctx, actions, kind, onDone }) {
         <div className="row" style={{ gap: 6 }}><CoinPill n={ctx.coins} />{onDone && <button className="chip on" style={{ padding: '8px 16px', fontSize: 14 }} onClick={onDone}>Listo</button>}</div>
       </div>
       {tab === 1 && <div style={{ marginTop: 10 }}><CatChips cat={cat} setCat={setCat} /></div>}
-      <div className="row" style={{ gap: 10, marginTop: 12, overflowX: 'auto', alignItems: 'flex-start', paddingBottom: 2 }}>
+      {tab === 0 && gifts && <div className="light row" style={{ gap: 6, marginTop: 12, color: 'var(--ink)', fontWeight: 800 }}><GiftIcon s={11} />Regalo teca</div>}
+      {tab === 0 && !gifts && <div style={{ height: 8 }} />}
+      <div className="row" style={{ gap: 10, marginTop: 4, paddingTop: 8, overflowX: 'auto', alignItems: 'flex-start', paddingBottom: 2 }}>
         {tab === 0 ? (loose.length ? loose.map((d) => (
-          <button key={d.id} className="tile" onClick={() => actions.place(d, kind)}>
-            <span className="box"><DecoArt d={d} fit={58} /></span><span className="lbl">{decoName(d.kind)}</span><span style={{ fontWeight: 300, fontSize: 10.5 }}>tocá para poner</span>
+          <button key={d.id} className="tile" onPointerDown={(e) => drag.down(e, d)} onClick={() => !drag.justDropped() && actions.place(d, kind)} style={{ touchAction: 'pan-x', opacity: drag.ghost?.d.id === d.id ? .35 : 1 }}>
+            <span className="box" style={{ position: 'relative', ...(fresh(d) ? { boxShadow: 'inset 0 0 0 2px var(--ink)' } : {}) }}><DecoArt d={d} fit={58} />{fresh(d) && <GiftBadge />}</span><span className="lbl">{decoName(d.kind)}</span>
           </button>
         )) : <p className="body" style={{ fontSize: 13.5, margin: '6px 0 14px' }}>{ctx.decos.some((d) => placeable(d.kind)) ? 'Todas tus decos ya están en algún estante.' : 'Todavía no tenés decoraciones. Canjeá tus tecoins en la pestaña Canjear.'}</p>)
           : <ShopTiles ctx={ctx} actions={actions} kind={kind} cat={cat} />}
       </div>
+      {drag.ghost && createPortal(<div aria-hidden="true" style={{ position: 'fixed', left: drag.ghost.x, top: drag.ghost.y, transform: 'translate(-50%, -100%) scale(1.06)', zIndex: 60, pointerEvents: 'none', filter: 'drop-shadow(0 14px 12px rgba(0,0,0,.35))' }}><DecoArt d={drag.ghost.d} /></div>, document.body)}
     </div>
   )
 }
@@ -202,6 +261,35 @@ export function Toolbar({ ctx, actions, entry, onClose, onStack }) {
   )
 }
 
+function GiftBadge() {
+  return <span style={{ position: 'absolute', top: -7, right: -7, width: 22, height: 22, borderRadius: '50%', background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)' }}><GiftIcon s={12} /></span>
+}
+
+// Tarjeta de la tienda con las decos de regalo teca (solo si las tiene)
+// Se ve una sola vez: la primera vez que se abre la tienda teniendo las decos de regalo
+const GIFT_SHOP_SEEN = 'regalo_tienda'
+function GiftBanner({ ctx }) {
+  const gifts = ctx.decos.filter((d) => isGift(d.kind))
+  const seen = (ctx.profile.tour_seen || []).includes(GIFT_SHOP_SEEN)
+  const [show] = useState(() => !seen)
+  useEffect(() => {
+    if (!gifts.length || seen) return
+    const nuevo = [...(ctx.profile.tour_seen || []), GIFT_SHOP_SEEN]
+    ctx.setProfile((p) => ({ ...p, tour_seen: nuevo }))
+    sb.from('profiles').update({ tour_seen: nuevo }).eq('id', ctx.uid).then(() => {})
+  }, [gifts.length])
+  if (!gifts.length || !show) return null
+  return (
+    <button onClick={ctx.arrange} style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 16, border: 0, borderRadius: 20, background: 'var(--ink)', color: '#fff', padding: 16 }}>
+      <span className="light row" style={{ gap: 6, color: 'var(--lim)', fontWeight: 800 }}><GiftIcon s={12} />Regalo teca</span>
+      <span style={{ display: 'block', fontWeight: 800, fontSize: 20, letterSpacing: '-0.03em', lineHeight: 1.1, marginTop: 6 }}>Llegaste primero: estas tres ya son tuyas</span>
+      <span className="row" style={{ gap: 8, marginTop: 12 }}>
+        {gifts.map((d) => <span key={d.id} style={{ flex: 1, height: 74, borderRadius: 12, background: 'var(--cell)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><DecoArt d={d} fit={54} /></span>)}
+      </span>
+    </button>
+  )
+}
+
 export function Shop({ ctx }) {
   const actions = useArrange(ctx)
   const [cat, setCat] = useState('plantas')
@@ -213,6 +301,7 @@ export function Shop({ ctx }) {
         <p className="body" style={{ marginTop: 8, fontSize: 14 }}>Canjeá tus tecoins por cositas para tu estante. Después las ponés en tu estante: dejá el dedo apretado un segundo sobre un título para acomodar.</p>
         <button className="linkbtn" style={{ marginTop: 8 }} onClick={() => ctx.go('tecoins')}>Ver cuánto vale cada cosa</button>
         {ctx.decos.some((d) => placeable(d.kind)) && <button className="btn" style={{ marginTop: 14 }} onClick={ctx.arrange}>Acomodar mi estante</button>}
+        <GiftBanner ctx={ctx} />
         <div style={{ marginTop: 18 }}><CatChips cat={cat} setCat={setCat} /></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14, marginTop: 16, justifyItems: 'center' }}><ShopTiles ctx={ctx} actions={actions} kind={null} cat={cat} /></div>
       </div>

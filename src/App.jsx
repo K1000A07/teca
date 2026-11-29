@@ -14,6 +14,8 @@ import { AdminApp } from './screens/Admin.jsx'
 import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
 import { saveOrigin } from './origin.js'
 import { Shop } from './screens/Arrange.jsx'
+import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
+import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
 
@@ -57,6 +59,8 @@ export default function App() {
   const [spent, setSpent] = useState(0)
   const [hideNav, setHideNav] = useState(false)
   const [arrangeReq, setArrangeReq] = useState(false)
+  const [giftTour, setGiftTour] = useState(null)
+  const giftClaimed = useRef(false)
 
   const uid = session?.user?.id
   const view = stack[stack.length - 1]
@@ -80,6 +84,8 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     if (!uid) return
+    // Decos de regalo teca: la base las da solo antes del lanzamiento en las tiendas y una vez por persona
+    if (!giftClaimed.current) { giftClaimed.current = true; await sb.rpc('reclamar_regalo_teca').then(() => {}, () => {}) }
     const [mine, fr, sv, dc, sp] = await Promise.all([
       sb.from('items').select('*').eq('user_id', uid).order('position', { ascending: true, nullsFirst: false }).order('created_at'),
       sb.from('friendships').select('*').or(`requester.eq.${uid},addressee.eq.${uid}`),
@@ -146,6 +152,20 @@ export default function App() {
     sb.from('save_rewards').select('*').eq('owner_id', profile.id).order('created_at', { ascending: false }).limit(30).then(({ data }) => setSaveRewards(Array.isArray(data) ? data : []))
     sb.from('referrals').select('*').eq('inviter', profile.id).order('created_at', { ascending: false }).then(({ data }) => setRefs(Array.isArray(data) ? data : []))
   }, [profile?.id])
+  // Tutorial del regalo: las cuentas que ya existían lo ven al abrir la app; las nuevas, al cargar su primer título
+  const giftPending = !!profile && !(profile.tour_seen || []).includes(GIFT_SEEN) && items.length > 0 && decos.some((d) => isGift(d.kind))
+  useEffect(() => {
+    if (!giftPending || giftTour || tour || sheet || askPush || stack.length > 1) return
+    const t = setTimeout(() => setGiftTour({ step: 1, variant: items.length === 1 ? 'nuevo' : 'primero' }), 700)
+    return () => clearTimeout(t)
+  }, [giftPending, giftTour, tour, sheet, askPush, stack.length])
+  const giftSeen = useCallback(() => {
+    const seen = profile?.tour_seen || []
+    if (seen.includes(GIFT_SEEN)) return
+    const nuevo = [...seen, GIFT_SEEN]
+    setProfile((p) => ({ ...p, tour_seen: nuevo }))
+    sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
+  }, [profile?.tour_seen, uid])
   const startTour = useCallback(() => { setStack([{ s: 'lib' }]); setTeca('book'); setTimeout(() => setTour(true), 300) }, [])
 
   // ----- navegación con el botón "atrás" del celu -----
@@ -196,7 +216,9 @@ export default function App() {
       {sheet?.t === 'install' && <InstallSheet onClose={() => setSheet(null)} />}
       {sheet?.t === 'gift' && <GiftSheet coins={sheet.coins} from={sheet.from} onClose={() => setSheet(null)} />}
       {tour && !sheet && stack.length === 1 && <Tutorial news={tour === 'news'} onDone={endTour} />}
-      {askPush && !tour && !sheet && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
+      {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
+      {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
+      {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />
     </div>
   )

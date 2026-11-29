@@ -1,5 +1,5 @@
 import { plantState } from './lib.js'
-import { ART, CATEGORIES, drawAt, standH } from './deco/art.js'
+import { ART, CATEGORIES, GIFTS, drawAt, standH } from './deco/art.js'
 
 // Decoraciones del estante: catálogo, precios y cómo se dibuja cada una.
 // Las primeras decos de teca tenían nombres cortos (plantita, taza…): siguen valiendo y
@@ -21,6 +21,15 @@ CATEGORIES.forEach((c, ci) => Object.keys(c.items).forEach((n) => {
 DECOS.estante_blanco = { name: 'Estante blanco', price: 100, shelf: 'blanco', cat: 'estantes' }
 DECOS.estante_celeste = { name: 'Estante celeste', price: 150, shelf: 'celeste', cat: 'estantes' }
 DECO_CATS.push({ key: 'estantes', name: 'Estantes', kinds: ['estante_blanco', 'estante_celeste'] })
+// Regalo teca: no se canjean y no están en la tienda (los da la base con reclamar_regalo_teca)
+export const GIFT_KINDS = Object.keys(GIFTS).map((n) => `regalo/${n}`)
+GIFT_KINDS.forEach((k) => { DECOS[k] = { name: ART[k].name, price: 0, cat: 'regalo', art: k, gift: true } })
+export const isGift = (kind) => !!DECOS[kind]?.gift
+
+// Moñito de regalo (marca las decos de regalo teca)
+export function GiftIcon({ s = 12, c = 'currentColor' }) {
+  return <svg aria-hidden="true" width={s} height={s} viewBox="0 0 16 16" style={{ flex: 'none', fill: 'none', stroke: c, strokeWidth: 1.6, strokeLinecap: 'round' }}><rect x="2" y="6" width="12" height="8" rx="1" /><path d="M1.5 6h13M8 6v8M8 6C6 2 3 3 4.5 5M8 6c2-4 5-3 3.5-1" /></svg>
+}
 
 export const SHELF_STYLES = {
   madera: { plank: 'linear-gradient(180deg, #D49A5E 0, #B9773F 30%, #7E4E24 100%)', grain: true },
