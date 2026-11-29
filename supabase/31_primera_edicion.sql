@@ -1,6 +1,12 @@
 -- 31 · Estante de primera edición: un estantito debajo de la foto de quienes llegaron a teca desde el principio
--- Lo tienen las cuentas creadas antes de regalo_teca_hasta() (la misma fecha que las decos de regalo, en 30_regalo_teca.sql).
+-- Por ahora lo tienen todas las cuentas, las que ya existen y las que se creen, igual que las decos de regalo teca.
 -- Corré este archivo entero en el SQL Editor de Supabase, después del 30. Se puede correr más de una vez.
+
+-- Sin fecha de fin (estante y decos de regalo). Cuando Cami diga que se corta, poner la fecha acá
+-- (por ejemplo timestamptz '2027-03-01 00:00:00-03') y volver a correr este archivo.
+create or replace function public.regalo_teca_hasta()
+returns timestamptz language sql immutable as $$ select timestamptz 'infinity' $$;
+grant execute on function public.regalo_teca_hasta() to authenticated;
 
 alter table public.profiles add column if not exists primera_edicion boolean not null default false;
 alter table public.profiles add column if not exists insignia_visible boolean not null default true;
@@ -8,7 +14,7 @@ alter table public.profiles add column if not exists insignia_visible boolean no
 -- La persona puede sacar o poner su estante. primera_edicion no se puede cambiar desde la app (no tiene grant).
 grant update (insignia_visible) on public.profiles to authenticated;
 
--- Las cuentas que ya existen y se crearon antes de la fecha lo tienen
+-- Las cuentas que ya existen lo tienen
 update public.profiles set primera_edicion = true
 where not primera_edicion and created_at < public.regalo_teca_hasta();
 

@@ -50,7 +50,7 @@ export function EstanteSheet({ ctx, onClose }) {
     <Sheet onClose={onClose}>
       <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 30px' }}><Avatar p={ctx.profile} s={130} /></div>
       <h2 className="h" style={{ fontSize: 26 }}>Profile frame</h2>
-      <p className="body" style={{ margin: '6px 0 0', lineHeight: 1.4 }}>Tenés tu lugar en el estante.</p>
+      {/* Más adelante, acá van las variantes por fechas especiales */}
       <button onClick={toggle} role="switch" aria-checked={on} className="between" style={{ width: '100%', marginTop: 18, padding: '14px 16px', borderRadius: 16, border: 0, background: 'var(--cell)', textAlign: 'left' }}>
         <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: '-0.02em' }}>Mostrar</span>
         <span style={{ width: 44, height: 26, borderRadius: 99, background: on ? 'var(--lim)' : '#DDD9D2', boxShadow: 'inset 0 0 0 1.5px var(--ink)', position: 'relative', flex: 'none' }}><span style={{ position: 'absolute', top: 3, [on ? 'right' : 'left']: 3, width: 20, height: 20, borderRadius: '50%', background: 'var(--ink)' }} /></span>

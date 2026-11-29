@@ -3,6 +3,8 @@
 // El dibujo usa un viewBox de 100 x 100 del mismo tamaño que la foto y se sale un poco por los costados y abajo.
 
 // Fechas especiales ([mes, día], hora de Argentina). Para sumar otra: agregar una línea y su dibujo en ART.
+// APAGADO hasta tener los diseños finales de cada fecha: mientras FECHAS_ON sea false, siempre se ve la versión base.
+export const FECHAS_ON = false
 export const FECHAS = [
   { v: 'navidad', desde: [12, 8], hasta: [1, 6] },
   { v: 'halloween', desde: [10, 24], hasta: [11, 1] },
@@ -24,6 +26,7 @@ export function versionEstante(d) {
   // Para probar: ?estante=navidad o ?estante=halloween en la dirección
   const forzada = typeof location !== 'undefined' && new URLSearchParams(location.search).get('estante')
   if (forzada && ART[forzada]) return forzada
+  if (!FECHAS_ON) return 'base'
   const hoy = n(hoyAR(d))
   for (const f of FECHAS) {
     const a = n(f.desde), b = n(f.hasta)
