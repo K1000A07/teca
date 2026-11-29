@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sb } from '../supabase.js'
-import { Back, Coin, CoinPill, Icon } from '../ui.jsx'
+import { Back, Coin, CoinPill, Icon, Sheet } from '../ui.jsx'
 import { DECOS, DECO_CATS, DecoArt, GiftIcon, isGift, placeable, decoName, decoSize, takesPhoto, takesText } from '../decos.jsx'
 import { shrinkImage } from './Auth.jsx'
-import { buzz } from '../fx.js'
+import { buzz, confetti } from '../fx.js'
 
 // Acciones del modo acomodar y de la tienda
 // Si falta correr un SQL en Supabase, la base no conoce las columnas nuevas
@@ -121,10 +121,32 @@ function PriceChip({ n, state }) {
 }
 
 export function CatChips({ cat, setCat, dark }) {
+  const ref = useRef()
+  // Si la categoría cambia deslizando, el chip elegido se trae a la vista
+  useEffect(() => { ref.current?.querySelector('.chip.on')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) }, [cat])
   return (
-    <div className="row" style={{ gap: 6, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
+    <div ref={ref} className="row" style={{ gap: 6, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
       {DECO_CATS.map((c) => <button key={c.key} className={`chip ${cat === c.key ? 'on' : ''}`} style={{ padding: '5px 11px', fontSize: 12.5 }} onClick={() => setCat(c.key)}>{c.name}</button>)}
     </div>
+  )
+}
+
+// Hoja para confirmar un canje. Es la misma en la tienda y en el modo acomodar.
+function BuySheet({ ctx, k, onClose, onBuy }) {
+  const c = DECOS[k]
+  const left = ctx.coins - c.price
+  return createPortal(
+    <Sheet onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ width: 150, height: 150, borderRadius: 28, background: 'var(--cell)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 18 }}><DecoArt d={{ kind: k }} s={1.6} fit={110} /></div>
+        <h2 className="h" style={{ fontSize: 30, marginTop: 18 }}>{c.name}</h2>
+        <div className="row" style={{ gap: 6, marginTop: 10, fontWeight: 800, fontSize: 17 }}><Coin s={20} />{c.price}</div>
+        <p className="body" style={{ fontSize: 14, marginTop: 8 }}>Te quedan {left} tecoins</p>
+      </div>
+      <button className="btn" style={{ marginTop: 22 }} onClick={onBuy}>Canjear</button>
+      <button className="linkbtn" style={{ display: 'block', margin: '16px auto 0', textDecoration: 'none', fontWeight: 300 }} onClick={onClose}>Ahora no</button>
+    </Sheet>,
+    document.body,
   )
 }
 
@@ -132,7 +154,9 @@ export function ShopTiles({ ctx, actions, kind, cat }) {
   const style = ctx.profile.shelf_style || 'madera'
   const owned = (k) => ctx.decos.some((d) => d.kind === k)
   const kinds = DECO_CATS.find((c) => c.key === cat)?.kinds || []
+  const [ask, setAsk] = useState(null)
   return (<>
+    {ask && <BuySheet ctx={ctx} k={ask} onClose={() => setAsk(null)} onBuy={async () => { setAsk(null); const ok = await actions.buy(ask, kind); if (ok) { buzz(25); confetti() } }} />}
     {kinds.map((k) => {
       const c = DECOS[k]
       const isShelf = !!c.shelf
@@ -143,7 +167,7 @@ export function ShopTiles({ ctx, actions, kind, cat }) {
         <button key={k} className="tile" onClick={async () => {
           if (isShelf && has) return actions.setStyle(inUse ? 'madera' : c.shelf)
           if (!can) return ctx.say(`Te faltan ${c.price - ctx.coins} tecoins`)
-          if (confirm(`¿Canjear ${c.name} por ${c.price} tecoins?`)) actions.buy(k, kind)
+          setAsk(k)
         }}>
           <span className="box" style={{ opacity: !has && !can ? .5 : 1 }}><DecoArt d={{ kind: k }} s={.9} fit={58} /></span>
           <span className="lbl">{c.name}</span>
@@ -290,20 +314,34 @@ function GiftBanner({ ctx }) {
   )
 }
 
+const SHOP_COPY = 'Cambiá tus tecoins por decos para tu estante y, próximamente, muchos beneficios más.'
+
 export function Shop({ ctx }) {
   const actions = useArrange(ctx)
   const [cat, setCat] = useState('plantas')
+  // Deslizar la grilla para los costados pasa a la categoría de al lado
+  const t0 = useRef(null)
+  const swipe = {
+    start: (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY } },
+    end: (e) => {
+      const a = t0.current; t0.current = null; if (!a) return
+      const t = e.changedTouches[0], dx = t.clientX - a.x, dy = t.clientY - a.y
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+      const i = DECO_CATS.findIndex((c) => c.key === cat)
+      const n = DECO_CATS[Math.min(DECO_CATS.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1)))]
+      if (n.key !== cat) { setCat(n.key); buzz(8) }
+    },
+  }
   return (
     <div style={{ background: 'var(--cell)', minHeight: '100dvh' }}>
       <Back onBack={ctx.back} title="Canjear tecoins" right={<CoinPill n={ctx.coins} />} />
       <div className="pad">
         <h1 className="h" style={{ fontSize: 32 }}>Decorá tu teca</h1>
-        <p className="body" style={{ marginTop: 8, fontSize: 14 }}>Canjeá tus tecoins por cositas para tu estante. Después las ponés en tu estante: dejá el dedo apretado un segundo sobre un título para acomodar.</p>
-        <button className="linkbtn" style={{ marginTop: 8 }} onClick={() => ctx.go('tecoins')}>Ver cuánto vale cada cosa</button>
-        {ctx.decos.some((d) => placeable(d.kind)) && <button className="btn" style={{ marginTop: 14 }} onClick={ctx.arrange}>Acomodar mi estante</button>}
+        <p className="body" style={{ marginTop: 8, fontSize: 14 }}>{SHOP_COPY}</p>
         <GiftBanner ctx={ctx} />
         <div style={{ marginTop: 18 }}><CatChips cat={cat} setCat={setCat} /></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14, marginTop: 16, justifyItems: 'center' }}><ShopTiles ctx={ctx} actions={actions} kind={null} cat={cat} /></div>
+        <div onTouchStart={swipe.start} onTouchEnd={swipe.end} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14, marginTop: 16, justifyItems: 'center', minHeight: 220, alignContent: 'start' }}><ShopTiles ctx={ctx} actions={actions} kind={null} cat={cat} /></div>
+        {ctx.decos.some((d) => placeable(d.kind)) && <button className="btn" style={{ marginTop: 24 }} onClick={ctx.arrange}>Acomodar mi estante</button>}
       </div>
     </div>
   )

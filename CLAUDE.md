@@ -39,6 +39,7 @@ Claves: la publishable key de Supabase y la clave pública VAPID están en el c�
 ## Cómo se trabaja
 - Cambios de base de datos: un SQL nuevo en `supabase/NN_nombre.sql` (idempotente: `if not exists`, `drop ... if exists`) y sumarlo a `ACTUALIZAR.sql`. Cami lo pega en el SQL Editor de Supabase. Avisarle siempre qué correr.
 - Probar antes de subir: `npm run build`, `npx vite preview` y Playwright con Supabase simulado (interceptar `*.supabase.co` y poner la sesión en localStorage `sb-oeppdldydozrraebsquz-auth-token`).
+- Tarjetas que suben desde abajo (canje, detalle, regalos, etc.): siempre con `<Sheet>` de `src/ui.jsx`, que se cierra deslizando para abajo. No usar `confirm()` del navegador para confirmar canjes.
 - Subir: commit y push a main. Vercel publica en un par de minutos.
 
 ## Estado al 20/11/2026

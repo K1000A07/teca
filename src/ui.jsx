@@ -154,6 +154,7 @@ export function Shelf({ items, kind, width, onOpen, onAdd }) {
   )
 }
 
+// Toda tarjeta que sube desde abajo y se cierra usa <Sheet>: se cierra deslizando para abajo, tocando afuera o con la X.
 export function Sheet({ onClose, children, height, headerOnly }) {
   useEffect(() => { const f = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [onClose])
   // Deslizar para abajo cierra (desde arriba de todo de la tarjeta)
