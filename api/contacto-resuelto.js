@@ -41,7 +41,11 @@ export default async function handler(req, res) {
       tags: ['sugerencias-resuelto'],
     }),
   }).catch(() => null)
-  if (!r?.ok) return res.status(200).json({ ok: false, motivo: 'Brevo no lo mandó' })
+  if (!r?.ok) {
+    // Devolver lo que dice Brevo (ej. remitente sin verificar) para verlo en el panel
+    const det = r ? await r.json().catch(() => ({})) : {}
+    return res.status(200).json({ ok: false, motivo: `Brevo: ${det.message || det.code || (r ? r.status : 'sin respuesta')}` })
+  }
 
   await fetch(`${SUPABASE_URL}/rest/v1/contact_messages?id=eq.${id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ notified_at: new Date().toISOString() }) })
   res.status(200).json({ ok: true })

@@ -52,7 +52,9 @@ export default async function handler(req, res) {
         tags: ['sugerencias'],
       }),
     })
-    return res.status(200).json({ ok: r.ok })
+    if (r.ok) return res.status(200).json({ ok: true })
+    const det = await r.json().catch(() => ({}))
+    return res.status(200).json({ ok: false, motivo: `Brevo: ${det.message || det.code || r.status}` })
   } catch {
     return res.status(200).json({ ok: false })
   }
