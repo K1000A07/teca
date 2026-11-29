@@ -113,6 +113,38 @@ function Bars({ items }) {
   )
 }
 
+// De dónde viene cada persona (ver supabase/29_origen.sql). Si el SQL no se corrió, usa el código de regalo.
+const ORIG = { invitacion: 'Invitación personal', regalo: 'Link de regalo', landing: 'appteca.com.ar', app: 'App instalada', directo: 'Directo a la app', none: 'Sin dato' }
+const ORIG_BG = { invitacion: '#E6F04A', regalo: '#A9C6F2', landing: '#141210', app: '#E3EDFB', directo: '#E3EDFB', none: 'rgba(20,18,16,.12)' }
+const origOf = (u) => u.origin || (u.gift_code ? 'regalo' : 'none')
+const origDetail = (u) => u.origin_detail || u.gift_code || ''
+function OriginCell({ u }) {
+  const o = origOf(u), d = origDetail(u)
+  const t = o === 'invitacion' ? <>Invitación de <b>@{d}</b></> : o === 'regalo' ? <>Regalo · <b>{d}</b></> : o === 'none' ? <span className="muted">sin dato</span> : ORIG[o]
+  return <td style={{ fontWeight: 300, fontSize: 12.5, whiteSpace: 'nowrap' }}>{t}{u.origin_web && <div className="muted" style={{ fontSize: 11.5 }}>desde {u.origin_web}</div>}</td>
+}
+function Origins({ users }) {
+  const groups = {}
+  users.forEach((u) => { const o = origOf(u); (groups[o] = groups[o] || { n: 0, det: {} }).n++; const d = origDetail(u); if (d && (o === 'invitacion' || o === 'regalo')) groups[o].det[d] = (groups[o].det[d] || 0) + 1 })
+  const rows = Object.entries(groups).sort((a, b) => (a[0] === 'none') - (b[0] === 'none') || b[1].n - a[1].n)
+  const max = Math.max(1, ...rows.map(([, g]) => g.n))
+  return (
+    <div className="card" style={{ padding: 20 }}>
+      <div className="between"><span style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em' }}>De dónde vienen</span><span className="light">{users.length} personas</span></div>
+      <div style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+        {rows.map(([o, g]) => (
+          <div key={o}>
+            <div className="between" style={{ fontSize: 14 }}><span style={{ fontWeight: 800 }}>{ORIG[o] || o}</span><span><b>{g.n}</b> <span className="muted" style={{ fontSize: 12.5 }}>· {Math.round((g.n / users.length) * 100)}%</span></span></div>
+            <div style={{ height: 10, borderRadius: 99, background: 'var(--cell)', marginTop: 6, overflow: 'hidden' }}><div style={{ width: `${(g.n / max) * 100}%`, height: '100%', background: ORIG_BG[o] || 'var(--cel)', borderRadius: 99, boxShadow: o === 'invitacion' ? 'inset 0 0 0 1.5px var(--ink)' : 'none' }} /></div>
+            {Object.keys(g.det).length > 0 && <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{Object.entries(g.det).sort((a, b) => b[1] - a[1]).map(([d, n]) => <span key={d} className="chip" style={{ fontSize: 12, padding: '4px 10px' }}>{o === 'invitacion' ? '@' + d : d} · {n}</span>)}</div>}
+            {o === 'none' && <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>Cuentas creadas antes de que se empezara a guardar el origen.</div>}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function UserRow({ u, open, onToggle, canManage, onMenu }) {
   const [items, setItems] = useState(null)
   useEffect(() => { if (open && !items) sb.from('items').select('*').eq('user_id', u.id).order('created_at', { ascending: false }).then(({ data }) => setItems(data || [])) }, [open])
@@ -126,7 +158,7 @@ function UserRow({ u, open, onToggle, canManage, onMenu }) {
       <td><b>{u.titles}</b> <span className="muted" style={{ fontSize: 12 }}>· {u.books}L {u.movies}P {u.shows}S</span></td>
       <td><span className="row" style={{ gap: 4 }}><Coin s={14} />{u.coins}</span></td>
       <td>{u.friends}</td>
-      <td style={{ fontWeight: 300, fontSize: 12.5 }}>{u.gift_code || '—'}</td>
+      <OriginCell u={u} />
       {canManage && <td style={{ width: 40, textAlign: 'right' }}>{!u.is_founder && <button type="button" aria-label="Más opciones" className="linkbtn" style={{ fontSize: 20, padding: '2px 8px' }} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(u, r.left - 180, r.bottom + 4) }}>⋯</button>}</td>}
     </tr>
     {open && (
@@ -210,9 +242,9 @@ export function AdminApp({ session, profile, say }) {
           <Stat n={users.length} label="Personas" sub={`${users.filter((u) => new Date(u.signed_up) > week).length} se sumaron esta semana`} bg="#E6F04A" />
           <Stat n={items.length} label="Títulos cargados" sub={`${items.filter((i) => new Date(i.created_at) > week).length} esta semana`} bg="#A9C6F2" />
           <Stat n={users.filter((u) => u.last_seen && new Date(u.last_seen) > week).length} label="Activos" sub="entraron en los últimos 7 días" />
-          <Stat n={users.filter((u) => u.gift_code).length} label="Con regalo" sub="entraron con un link de regalo" bg="#E3EDFB" />
+          <Stat n={users.filter((u) => ['regalo', 'invitacion'].includes(origOf(u))).length} label="Invitados" sub="entraron con un link de regalo o de invitación" bg="#E3EDFB" />
         </div>
-        <div style={{ marginTop: 18 }}><Bars items={items} /></div>
+        <div className="admin-two" style={{ marginTop: 18 }}><Bars items={items} /><Origins users={users} /></div>
         <div className="admin-two" style={{ marginTop: 18 }}>
           <div className="card" style={{ padding: 20 }}>
             <div style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em', marginBottom: 6 }}>Últimos en sumarse</div>
@@ -227,7 +259,7 @@ export function AdminApp({ session, profile, say }) {
         <input className="input" style={{ maxWidth: 360 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, usuario o mail" />
         <div style={{ overflowX: 'auto', marginTop: 16 }}>
           <table className="admin-table">
-            <thead><tr><th>Persona</th><th>Mail</th><th>Se sumó</th><th>Última vez</th><th>Títulos</th><th>Tecoins</th><th>Amigos</th><th>Regalo</th>{access.founder && !access.legacy && <th />}</tr></thead>
+            <thead><tr><th>Persona</th><th>Mail</th><th>Se sumó</th><th>Última vez</th><th>Títulos</th><th>Tecoins</th><th>Amigos</th><th>De dónde viene</th>{access.founder && !access.legacy && <th />}</tr></thead>
             <tbody>{filteredUsers.map((u) => <UserRow key={u.id} u={u} open={open === u.id} onToggle={() => setOpen(open === u.id ? null : u.id)} canManage={access.founder && !access.legacy} onMenu={(usr, x, y) => setMenu({ u: usr, x, y })} />)}</tbody>
           </table>
         </div>

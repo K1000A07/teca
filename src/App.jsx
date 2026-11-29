@@ -12,6 +12,7 @@ import { Ranking } from './screens/Ranking.jsx'
 import { NEWS_KEY, Tutorial, InstallSheet, isStandalone } from './screens/Tutorial.jsx'
 import { AdminApp } from './screens/Admin.jsx'
 import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
+import { saveOrigin } from './origin.js'
 import { Shop } from './screens/Arrange.jsx'
 import { About } from './screens/About.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
@@ -20,16 +21,20 @@ import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoi
 let fromLink = false
 try {
   const rm = location.pathname.match(/^\/r\/([a-z0-9_.]+)/i)
-  if (rm) { fromLink = true; localStorage.setItem('teca.ref', rm[1].toLowerCase()); history.replaceState({}, '', '/app') }
+  if (rm) { fromLink = true; localStorage.setItem('teca.ref', rm[1].toLowerCase()); saveOrigin('invitacion', rm[1].toLowerCase()); history.replaceState({}, '', '/app') }
   const m = location.pathname.match(/^\/regalo\/([a-z0-9-]+)/i)
   const g = m ? m[1] : new URLSearchParams(location.search).get('regalo')
-  if (g) { fromLink = true; localStorage.setItem('teca.gift', g.toLowerCase()); history.replaceState({}, '', '/app') }
+  if (g) { fromLink = true; localStorage.setItem('teca.gift', g.toLowerCase()); saveOrigin('regalo', g.toLowerCase()); history.replaceState({}, '', '/app') }
 } catch {}
 // La landing es lo que se ve siempre en appteca.com.ar (/) desde el navegador. La app vive en /app y el panel en /admin.
 // No se muestra en la app instalada, en los links de regalo/invitación ni al volver de un mail de confirmación.
 const fromMail = /access_token|type=(signup|recovery|magiclink|invite)|error_description/.test(location.hash) || new URLSearchParams(location.search).has('code')
 const landingOK = !isStandalone() && !fromLink && !fromMail && location.pathname === '/' && !new URLSearchParams(location.search).has('entrar')
 const enterMode = new URLSearchParams(location.search).get('m')
+if (!fromLink && !fromMail && !location.pathname.startsWith('/admin')) saveOrigin(isStandalone() ? 'app' : landingOK ? 'landing' : 'directo')
+
+// Cuenta creada hace menos de un día (para usar el regalo o la invitación guardados al crearla)
+const isNew = (p) => p?.created_at && Date.now() - new Date(p.created_at) < 864e5
 
 export default function App() {
   const [entered, setEntered] = useState(null)
@@ -119,9 +124,10 @@ export default function App() {
   }, [profile?.id, uid])
   const endTour = useCallback(() => { const wasNews = tour === 'news'; localStorage.setItem(`teca.tour2.${uid}`, '1'); localStorage.setItem(`${NEWS_KEY}.${uid}`, '1'); setTour(false); const done = ['tour2', 'news3'].filter((k) => !(profile.tour_seen || []).includes(k)); const nuevo = [...(profile.tour_seen || []), ...done]; if (done.length) { setProfile((p) => ({ ...p, tour_seen: nuevo })); sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {}) } if (shouldAskPush()) setTimeout(() => setAskPush(true), 400) }, [uid, tour])
   useEffect(() => {
-    const code = localStorage.getItem('teca.gift')
-    if (!profile || !code) return
-    localStorage.removeItem('teca.gift')
+    if (!profile) return
+    const code = localStorage.getItem('teca.gift') || (isNew(profile) && !localStorage.getItem(`teca.giftmeta.${profile.id}`) ? session?.user?.user_metadata?.gift : null)
+    if (!code) return
+    localStorage.removeItem('teca.gift'); localStorage.setItem(`teca.giftmeta.${profile.id}`, '1')
     ;(async () => {
       const { data: info } = await sb.rpc('invite_info', { p_code: code })
       const { data } = await sb.rpc('redeem_invite', { p_code: code })
@@ -132,9 +138,9 @@ export default function App() {
   const [saveRewards, setSaveRewards] = useState([])
   useEffect(() => {
     if (!profile?.id) return
-    const ref = localStorage.getItem('teca.ref')
+    const ref = localStorage.getItem('teca.ref') || (isNew(profile) && !localStorage.getItem(`teca.refmeta.${profile.id}`) ? session?.user?.user_metadata?.ref : null)
     if (ref) {
-      localStorage.removeItem('teca.ref')
+      localStorage.removeItem('teca.ref'); localStorage.setItem(`teca.refmeta.${profile.id}`, '1')
       sb.rpc('claim_referral', { p_username: ref }).then(({ data }) => { if (data) { loadAll(); say('¡Ya son amigos! Cargá tu primer título y ganan tecoins los dos') } })
     }
     sb.from('save_rewards').select('*').eq('owner_id', profile.id).order('created_at', { ascending: false }).limit(30).then(({ data }) => setSaveRewards(Array.isArray(data) ? data : []))

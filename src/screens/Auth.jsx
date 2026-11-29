@@ -1,6 +1,7 @@
 import { BIO_ON } from '../flags.js'
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
+import { originForSignup } from '../origin.js'
 import { Avatar, Back, Icon } from '../ui.jsx'
 import { Steps, VisibilityStep } from './About.jsx'
 
@@ -57,7 +58,7 @@ export function Login({ say, initialMode = null }) {
       if (error) setErr(error.message.includes('Invalid') ? 'El mail o la contraseña no coinciden.' : error.message.includes('confirm') ? 'Todavía no confirmaste tu mail. Fijate en tu casilla.' : error.message)
     } else {
       if (pass.length < 6) { setErr('La contraseña tiene que tener al menos 6 caracteres.'); setBusy(false); return }
-      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: window.location.origin } })
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: window.location.origin, data: originForSignup() } })
       if (error) setErr(error.message.includes('registered') ? 'Ese mail ya tiene cuenta. Probá entrar.' : error.message)
       else if (!data.session) setMode('sent')
     }
