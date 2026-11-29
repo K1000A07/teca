@@ -30,10 +30,10 @@ export function EstanteCoach({ ctx, onDone }) {
       <div style={{ position: 'fixed', top: cardTop, left: 'max(16px, calc(50% - 204px))', right: 'max(16px, calc(50% - 204px))', background: '#fff', borderRadius: 24, padding: '18px 20px' }}>
         <svg aria-hidden="true" width="22" height="12" viewBox="0 0 22 12" style={{ position: 'absolute', top: -11, left: Math.max(20, hole.left + hole.width / 2 - 27) }}><path d="M0 12H22L11 0Z" fill="#fff" /></svg>
         <h2 className="h" style={{ fontSize: 22, lineHeight: 1.05 }}>Tenés tu lugar en el estante</h2>
-        <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.4 }}>Es para quienes llegaron a <Teca /> desde el principio. Cuando quieras ponerlo o sacarlo, mantené apretada tu foto.</p>
+        <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.4 }}>Es para quienes llegaron a <Teca /> desde el principio. Cuando quieras activarlo o sacarlo, mantené apretada tu foto.</p>
         <div className="row" style={{ marginTop: 16, gap: 10 }}>
           <button className="btn white" style={{ flex: 1 }} onClick={onDone}>Ahora no</button>
-          <button className="btn" style={{ flex: 1 }} onClick={() => { prender(ctx); onDone() }}>Ponerlo</button>
+          <button className="btn" style={{ flex: 1 }} onClick={() => { prender(ctx); onDone() }}>Activarlo</button>
         </div>
       </div>
     </div>
