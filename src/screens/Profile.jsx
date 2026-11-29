@@ -66,6 +66,11 @@ export function Profile({ ctx }) {
         <span style={{ flex: 1 }}><b style={{ fontSize: 15 }}>Invitá amigos y ganá 30 tecoins</b><br /><span style={{ fontWeight: 300, fontSize: 12.5 }}>{(ctx.refs || []).length ? `Ya se sumaron ${(ctx.refs || []).length} con tu link` : 'Compartí tu link personal de teca'}</span></span>
         <Icon n="share" s={18} w={2} />
       </button>
+      <button onClick={() => ctx.go('contacto')} className="row" style={{ width: 'calc(100% - 40px)', margin: '10px 20px 0', padding: '12px 14px', background: '#fff', borderRadius: 18, border: 0, boxShadow: 'inset 0 0 0 1.5px var(--ink)', textAlign: 'left', gap: 12 }}>
+        <Icon n="clubs" s={22} />
+        <span style={{ flex: 1 }}><b style={{ fontSize: 15 }}>Escribinos</b><br /><span style={{ fontWeight: 300, fontSize: 12.5 }}>Ideas, cosas que no andan o lo que quieras</span></span>
+        <span style={{ transform: 'rotate(180deg)', display: 'flex' }}><Icon n="back" s={16} w={2.4} /></span>
+      </button>
       <div className="between pad" style={{ paddingTop: 20, alignItems: 'baseline' }}><h2 className="h" style={{ fontSize: 24 }}>Guardados</h2><span className="light">para después · {ctx.saved.length}</span></div>
       <div className="row" style={{ gap: 6, padding: '10px 20px 4px' }}>
         {[['all', 'todo'], ['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}
@@ -135,7 +140,7 @@ export function Settings({ ctx }) {
         <Group t="Cuenta"><Row t="Mail" v={ctx.session.user.email} /><Row t="Usuario" v={'@' + ctx.profile.username} onClick={() => ctx.go('editprofile')} /><Row t="Edad y lugar" onClick={() => ctx.go('about')} /><Row t="Borrar mi cuenta" onClick={borrarCuenta} /></Group>
         <Group t="Privacidad"><Row t="Quién ve qué" v={ctx.profile.teca_public ? 'Todos' : 'Amigos'} onClick={() => ctx.go('privacy')} /><Row t="Política de privacidad" onClick={() => ctx.go('policy')} /><Row t="Términos y condiciones" onClick={() => ctx.go('terms')} /></Group>
         <Group t="Tu teca"><Row t="La que se ve primero" v={TECAS[Math.max(0, curT)][1]} onClick={cycleTeca} /></Group>
-        <Group t="La app"><Row t="Notificaciones en el celu" toggle={push === 'on'} onClick={togglePush} /><Row t="Instalar en tu celu" onClick={() => ctx.go('install')} /><Row t="Ver el tutorial de nuevo" onClick={ctx.startTour} /><Row t="Cómo se suman tecoins" onClick={() => ctx.go('tecoins')} /></Group>
+        <Group t="La app"><Row t="Notificaciones en el celu" toggle={push === 'on'} onClick={togglePush} /><Row t="Instalar en tu celu" onClick={() => ctx.go('install')} /><Row t="Escribinos" onClick={() => ctx.go('contacto')} /><Row t="Ver el tutorial de nuevo" onClick={ctx.startTour} /><Row t="Cómo se suman tecoins" onClick={() => ctx.go('tecoins')} /></Group>
         {ctx.profile.is_admin && <Group t="Solo para vos"><Row t="Links de regalo" v="tecoins" onClick={() => ctx.go('gifts')} /></Group>}
         <div style={{ marginTop: 22 }}><button className="btn white" onClick={() => sb.auth.signOut()}>Cerrar sesión</button></div>
       </div>
