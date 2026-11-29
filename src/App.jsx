@@ -15,6 +15,7 @@ import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
 import { saveOrigin } from './origin.js'
 import { Shop } from './screens/Arrange.jsx'
 import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
+import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
 import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
@@ -166,6 +167,20 @@ export default function App() {
     setProfile((p) => ({ ...p, tour_seen: nuevo }))
     sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
   }, [profile?.tour_seen, uid])
+  // Tutorial del estante de primera edición: una sola vez, al entrar a Perfil.
+  // Nunca en la misma sesión que el tutorial de los estantes (cuentas nuevas lo ven la próxima vez).
+  useEffect(() => { if (tour) sessionStorage.setItem('teca.tourSesion', '1') }, [tour])
+  const seenNow = profile?.tour_seen || []
+  const estantePending = !!profile?.primera_edicion && !seenNow.includes(ESTANTE_SEEN)
+    && (seenNow.includes('tour2') || !!localStorage.getItem(`teca.tour2.${uid}`)) && !sessionStorage.getItem('teca.tourSesion')
+  const showEstante = estantePending && stack.length === 1 && stack[0].s === 'me' && !tour && !giftTour && !sheet && !askPush
+  const estanteSeen = useCallback(() => {
+    const seen = profile?.tour_seen || []
+    if (seen.includes(ESTANTE_SEEN)) return
+    const nuevo = [...seen, ESTANTE_SEEN]
+    setProfile((p) => ({ ...p, tour_seen: nuevo }))
+    sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
+  }, [profile?.tour_seen, uid])
   const startTour = useCallback(() => { setStack([{ s: 'lib' }]); setTeca('book'); setTimeout(() => setTour(true), 300) }, [])
 
   // ----- navegación con el botón "atrás" del celu -----
@@ -218,6 +233,7 @@ export default function App() {
       {tour && !sheet && stack.length === 1 && <Tutorial news={tour === 'news'} onDone={endTour} />}
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
+      {showEstante && <EstanteCoach onDone={estanteSeen} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />
     </div>

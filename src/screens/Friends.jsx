@@ -58,15 +58,15 @@ export function Friends({ ctx }) {
   return (
     <div>
       <TopBar title="Amigos" ctx={ctx} coins={false} />
-      <div className="row" style={{ gap: 12, padding: '14px 20px 4px', overflowX: 'auto' }}>
+      <div className="row" style={{ gap: 20, padding: '14px 20px 4px', overflowX: 'auto' }}>
         <button onClick={() => setAdding(true)} style={{ flex: 'none', width: 60, border: 0, background: 'none', padding: 0, textAlign: 'center' }}>
           <div style={{ width: 60, height: 60, borderRadius: '50%', border: '1.5px dashed var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" s={22} w={2} /></div>
-          <div style={{ fontSize: 12, fontWeight: 800, marginTop: 6 }}>Sumar</div>
+          <div style={{ fontSize: 12, fontWeight: 800, marginTop: 10 }}>Sumar</div>
         </button>
         {ctx.friends.map((p) => (
           <button key={p.id} onClick={() => ctx.go('friend', { person: p })} style={{ flex: 'none', width: 60, border: 0, background: 'none', padding: 0, textAlign: 'center' }}>
             <Avatar p={p} s={60} dot={ctx.feed.some((i) => i.user_id === p.id && new Date(i.created_at).getTime() > lastSeen)} />
-            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
           </button>
         ))}
       </div>

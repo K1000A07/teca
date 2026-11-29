@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { KINDS, paletteFor, spineSize, PPC } from './lib.js'
+import { Estante, ESTANTE_MIN, tieneEstante } from './estante.jsx'
 
 const P = {
   lib: <path d="M4 4h4v16H4zM10 4h4v16h-4zM16.2 5.2l3.6-1 3 14.8-3.6 1z" />,
@@ -42,12 +43,22 @@ export const CoinPill = ({ n, onClick }) => <button className="coins" onClick={o
 
 export const Teca = ({ pre }) => <>{pre}<span className="teca">teca</span></>
 
-export function Avatar({ p, s = 40, dot }) {
+// plain: sin el estante de primera edición (por ejemplo, en una pila de caritas)
+export function Avatar({ p, s = 40, dot, plain, id }) {
   if (!p) return <div className="avatar" style={{ width: s, height: s, background: '#EEE' }} />
-  return (
-    <div className="avatar" style={{ width: s, height: s, background: p.color || '#F3D9CF', fontSize: Math.round(s * .56) }}>
+  const foto = (
+    <div className="avatar" id={id} style={{ width: s, height: s, background: p.color || '#F3D9CF', fontSize: Math.round(s * .56) }}>
       {p.avatar_url ? <img src={p.avatar_url} alt="" /> : p.emoji ? <span style={{ fontStyle: 'normal', fontSize: Math.round(s * .5) }}>{p.emoji}</span> : <span className="l">{(p.name || p.username || '?')[0].toLowerCase()}</span>}
       {dot && <span style={{ position: 'absolute', top: -1, right: -1, width: Math.max(11, s * .26), height: Math.max(11, s * .26), borderRadius: '50%', background: '#E6F04A', boxShadow: '0 0 0 2px #141210, 0 0 0 4px #fff' }} />}
+    </div>
+  )
+  if (plain || s < ESTANTE_MIN || !tieneEstante(p)) return foto
+  // El estante se sale de la foto por los costados: en las fotos grandes se le deja lugar
+  const room = s >= 70 ? Math.round(s * .14) : 0
+  return (
+    <div style={{ position: 'relative', flex: 'none', width: s, height: s, margin: room ? `0 ${room}px` : 0 }}>
+      {foto}
+      <Estante s={s} />
     </div>
   )
 }

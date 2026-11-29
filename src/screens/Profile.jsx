@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { BIO_ON } from '../flags.js'
 import { Avatar, Back, Coin, CoinPill, Cover, Icon, Sheet } from '../ui.jsx'
@@ -7,6 +7,29 @@ import { ProfileForm } from './Auth.jsx'
 import { useImpression } from '../track.js'
 import { InstallContent, isStandalone } from './Tutorial.jsx'
 import { pushStatus, enablePush, disablePush } from '../push.js'
+import { buzz } from '../fx.js'
+import { EstanteSheet } from './EstanteTour.jsx'
+
+// Tu foto: si tenés estante de primera edición, manteniéndola apretada se abre la hoja para sacarlo o ponerlo
+function MiFoto({ ctx }) {
+  const [open, setOpen] = useState(false)
+  const press = useRef(null)
+  const can = !!ctx.profile.primera_edicion
+  const cancel = () => { if (press.current) { clearTimeout(press.current.t); press.current = null } }
+  const down = (e) => {
+    if (!can) return
+    cancel()
+    press.current = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press.current = null; buzz(20); setOpen(true) }, 450) }
+  }
+  const move = (e) => { const d = press.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) cancel() }
+  return (<>
+    <div onPointerDown={down} onPointerMove={move} onPointerUp={cancel} onPointerLeave={cancel} onPointerCancel={cancel} onContextMenu={(e) => can && e.preventDefault()}
+      style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'manipulation' }}>
+      <Avatar p={ctx.profile} s={86} id="mi-foto" />
+    </div>
+    {open && <EstanteSheet ctx={ctx} onClose={() => setOpen(false)} />}
+  </>)
+}
 
 export function Profile({ ctx }) {
   const [filter, setFilter] = useState('all')
@@ -19,7 +42,7 @@ export function Profile({ ctx }) {
         <button className="iconbtn" aria-label="Novedades" onClick={() => ctx.go('news')}><Icon n="bell" s={19} />{ctx.hasNews && <span className="dot" />}</button>
       </div>
       <div className="row pad" style={{ gap: 16 }}>
-        <Avatar p={ctx.profile} s={86} />
+        <MiFoto ctx={ctx} />
         <div><h1 className="h" style={{ fontSize: 40 }}>{ctx.profile.name}</h1>
           <div className="light" style={{ marginTop: 4, letterSpacing: '.1em' }}>@{ctx.profile.username}</div>
           <button className="chip" style={{ marginTop: 8 }} onClick={() => ctx.go('editprofile')}>Editar perfil</button></div>
