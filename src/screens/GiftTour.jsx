@@ -7,8 +7,8 @@ import { DecoArt, GiftIcon, GIFT_KINDS, SHELF_STYLES, isGift } from '../decos.js
 export const GIFT_SEEN = 'regalo1'
 
 const COPY = {
-  primero: { title: 'Llegaste primero', text: 'Decoraciones especiales que solo tienen quienes estuvieron desde el principio.' },
-  nuevo: { title: 'Primer título, primer regalo', text: 'Decoraciones especiales que solo tienen quienes estuvieron desde el principio.' },
+  primero: { title: 'Llegaste primero', text: 'Decoraciones especiales para quienes estuvieron desde el principio.' },
+  nuevo: { title: 'Primer título, primer regalo', text: 'Decoraciones especiales para quienes estuvieron desde el principio.' },
 }
 
 function Dots({ on }) {
