@@ -250,7 +250,7 @@ export function Tecoins({ ctx }) {
 
 export function Install({ ctx }) {
   return (
-    <div style={{ background: 'var(--cell)', minHeight: '100dvh' }}>
+    <div style={{ background: 'var(--cell)', minHeight: '100dvh', marginBottom: -120, paddingBottom: 40 }}>
       <Back onBack={ctx.back} title="" />
       <div className="pad" style={{ paddingBottom: 40 }}>{isStandalone() ? <><h1 className="h" style={{ fontSize: 28 }}>Ya la tenés instalada</h1><p className="body" style={{ marginTop: 10 }}>Estás usando teca como app. Para compartirla, pasales a tus amigos el link y esta misma explicación les aparece al entrar.</p></> : <InstallContent />}</div>
     </div>

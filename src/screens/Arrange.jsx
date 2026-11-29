@@ -333,7 +333,7 @@ export function Shop({ ctx }) {
     },
   }
   return (
-    <div style={{ background: 'var(--cell)', minHeight: '100dvh' }}>
+    <div style={{ background: 'var(--cell)', minHeight: '100dvh', marginBottom: -120, paddingBottom: 40 }}>
       <Back onBack={ctx.back} title="Canjear tecoins" right={<CoinPill n={ctx.coins} />} />
       <div className="pad">
         <h1 className="h" style={{ fontSize: 32 }}>Decorá tu teca</h1>
