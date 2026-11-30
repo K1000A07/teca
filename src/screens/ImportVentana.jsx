@@ -15,7 +15,7 @@ export function ImportVentana({ onImport, onLater }) {
           <div style={{ fontSize: 18, fontWeight: 800 }}>+</div>
           <div style={logoBox}><img src="/logos/logo-letterboxd.png" alt="Letterboxd" style={{ height: 50, width: 'auto', display: 'block' }} /></div>
         </div>
-        <h2 className="h" style={{ fontSize: 26, lineHeight: 1.05, margin: '16px 0 0' }}>Subí lo que <span className="teca">ya viste</span></h2>
+        <h2 className="h" style={{ fontSize: 26, lineHeight: 1.05, margin: '16px 0 0' }}>Importá títulos</h2>
         <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.4 }}>Importá tus libros de Goodreads o tus pelis de Letterboxd. Te damos 150 tecoins, una sola vez.</p>
         <button className="btn" style={{ marginTop: 16 }} onClick={onImport}>Importar títulos</button>
         <button className="linkbtn" style={{ display: 'block', margin: '12px auto 2px', fontWeight: 300, fontSize: 12, textDecoration: 'none' }} onClick={onLater}>Ahora no</button>
