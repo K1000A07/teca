@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Back, Sheet } from '../ui.jsx'
 import { IMPORT_COINS, THIS_YEAR, enrich, prepare, readGoodreads, readGoodreadsProfile, readLetterboxd } from '../importar.js'
@@ -31,6 +31,26 @@ export function ImportTutorial({ onClose }) {
   )
 }
 
+// Cartel mientras se buscan las tapas: no se puede cerrar y avisa que dejen la pantalla abierta
+function Buscando({ done, total }) {
+  const pct = total ? Math.round((done / total) * 100) : 0
+  return (
+    <div role="alertdialog" aria-modal="true" aria-label="Buscando tapas" style={{ position: 'fixed', inset: 0, zIndex: 95 }}>
+      <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,18,16,.62)' }} />
+      <div style={{ position: 'fixed', left: 'max(22px, calc(50% - 198px))', right: 'max(22px, calc(50% - 198px))', top: '50%', transform: 'translateY(-50%)', background: '#FAFAF7', borderRadius: 28, padding: '26px 22px 22px' }}>
+        <div className="light" style={{ letterSpacing: '.18em' }}>Importando</div>
+        <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: '6px 0 0' }}>Buscando <span className="teca">tapas</span></h2>
+        <div style={{ marginTop: 18, height: 12, borderRadius: 99, background: 'var(--cell)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', overflow: 'hidden' }}>
+          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--lim)', borderRight: pct ? '1.5px solid var(--ink)' : 0, boxSizing: 'border-box', transition: 'width .3s ease' }} />
+        </div>
+        <div className="between" style={{ marginTop: 8, fontSize: 13 }}><b style={{ fontWeight: 800 }}>{done} de {total}</b><span style={{ fontWeight: 300, color: 'var(--gris)' }}>{pct}%</span></div>
+        <div style={{ marginTop: 18, background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', borderRadius: 16, padding: '12px 14px', fontSize: 15, lineHeight: 1.35 }}><b style={{ fontWeight: 800 }}>Dejá esta pantalla abierta</b> hasta que termine. Si la cerrás, no se carga nada.</div>
+        <p style={{ margin: '12px 0 0', fontWeight: 300, fontSize: 12.5, lineHeight: 1.4, color: 'var(--gris)' }}>Puede tardar unos minutos si tu lista es larga.</p>
+      </div>
+    </div>
+  )
+}
+
 function Result({ r, onClose }) {
   return (
     <Sheet onClose={onClose}>
@@ -57,6 +77,12 @@ export function Importar({ ctx, first }) {
   const [link, setLink] = useState('')
   const [prog, setProg] = useState(null)
   const lb = useRef(), gr = useRef()
+  useEffect(() => {
+    if (!busy) return
+    const f = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', f)
+    return () => window.removeEventListener('beforeunload', f)
+  }, [busy])
 
   function closeTuto() {
     setTuto(false)
@@ -124,6 +150,7 @@ export function Importar({ ctx, first }) {
 
         <p style={{ margin: '16px 0 28px', textAlign: 'center', fontWeight: 300, fontSize: 12, color: 'var(--gris)', lineHeight: 1.6 }}>{IMPORT_COINS} tecoins, una sola vez por cuenta ·<br /><button className="linkbtn" style={{ fontSize: 12, color: 'var(--ink)' }} onClick={() => setTuto(true)}>Ver tutorial</button></p>
       </div>
+      {prog && <Buscando done={prog[0]} total={prog[1]} />}
       {tuto && <ImportTutorial onClose={closeTuto} />}
       {res && <Result r={res} onClose={() => { const k = res.kind; setRes(null); if (k) ctx.setTeca(k); ctx.tab('lib') }} />}
     </div>
