@@ -55,7 +55,7 @@ function fromLetterboxd(files) {
   for (const r of files.ratings || []) if (r.Name) { const o = get(r); o.stars = stars(r.Rating); if (!o.fallback) o.fallback = normDate(r.Date) }
   for (const r of files.reviews || []) if (r.Name) { const o = get(r); if (r.Review) o.review = clip(r.Review, 2000); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']); if (d) o.date = d }
   for (const r of files.diary || []) if (r.Name) { const o = get(r); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']) || normDate(r.Date); if (d && (!o.date || d > o.date)) o.date = d }
-  return [...by.values()].filter((o) => o.title).map((o) => ({ kind: 'movie', title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || o.fallback || null, cover_url: null, pages: null }))
+  return [...by.values()].filter((o) => o.title).map((o) => ({ kind: 'movie', title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || o.fallback || null, real: !!o.date, cover_url: null, pages: null }))
 }
 
 export async function readLetterboxd(file) {
@@ -86,7 +86,7 @@ export async function readGoodreads(file) {
   const out = rows
     .filter((r) => r.Title && (r['Exclusive Shelf'] ? r['Exclusive Shelf'] === 'read' : !!r['Date Read']))
     .map((r) => ({ kind: 'book', title: r.Title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ''), creator: r.Author || null, year: num(r['Original Publication Year']) || num(r['Year Published']), stars: stars(r['My Rating']),
-      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']), cover_url: null, pages: num(r['Number of Pages']) }))
+      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']), real: !!normDate(r['Date Read']), cover_url: null, pages: num(r['Number of Pages']) }))
   if (!out.length) throw new Error('No encontramos libros leídos en ese archivo')
   return out
 }
@@ -104,7 +104,7 @@ export async function readGoodreadsProfile(link) {
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(j.error || 'No pudimos leer ese perfil. Revisá que sea público.')
   if (!j.books?.length) throw new Error('No encontramos libros leídos en ese perfil. ¿Es público?')
-  return j.books.map((b) => ({ kind: 'book', title: b.title, creator: b.author || null, year: b.year || null, stars: stars(b.stars), review: b.review || null, date: normDate(b.date), cover_url: b.cover || null, pages: b.pages || null }))
+  return j.books.map((b) => ({ kind: 'book', title: b.title, creator: b.author || null, year: b.year || null, stars: stars(b.stars), review: b.review || null, date: normDate(b.date), real: !!normDate(b.date), cover_url: b.cover || null, pages: b.pages || null }))
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -116,6 +116,8 @@ export function prepare(list, existing, uid) {
   const hoy = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}` // sin fecha: el día en que se cargó
   const byKey = new Map(existing.map((i) => [`${i.kind}|${norm(i.title)}|${String(i.finished_at || '').slice(0, 4)}`, i]))
   // Lo que se importó antes sin fecha: si ahora llega con fecha, se le pone la fecha en vez de duplicarlo
+  // Lo que ya se importó antes: si ahora llega con la fecha real de visto/leído y es otra, se corrige la fecha en vez de duplicar
+  const imp = new Map(existing.filter((i) => i.imported).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
   const undated = new Map(existing.filter((i) => i.sin_fecha).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
   const rows = [], fixes = []
   const fixed = new Set()
@@ -129,6 +131,10 @@ export function prepare(list, existing, uid) {
   let dup = 0
   for (const o of list) {
     const nk = `${o.kind}|${norm(o.title)}`
+    const ia = imp.get(nk)
+    if (o.real && o.date && ia && !fixed.has(ia.id) && String(ia.finished_at).slice(0, 10) !== o.date) {
+      if (addFix(ia, fill(ia, o, { finished_at: o.date, sin_fecha: false }))) { undated.delete(nk); continue }
+    }
     const u = undated.get(nk)
     if (u && !fixed.has(u.id) && (o.date || o.review || o.stars)) {
       const patch = fill(u, o, o.date ? { finished_at: o.date, sin_fecha: false } : {})
