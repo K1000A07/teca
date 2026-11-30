@@ -52,14 +52,21 @@ export function Home({ ctx }) {
   const [editing, setEditing] = useState(false)
   const [sel, setSel] = useState(null)
   const actions = useArrange(ctx)
-  const mine = ctx.items.filter((i) => i.kind === kind)
-  const b = useBrowse(ctx.items, kind)
+  const cur = new Date().getFullYear()
+  const [yr, setYr] = useState(cur)
+  const [yOpen, setYOpen] = useState(false)
+  const yOf = (i) => Number(String(i.finished_at || i.created_at || '').slice(0, 4)) || cur
+  const inYear = (i) => (yr === 'antes' ? yOf(i) < cur - 3 : yOf(i) === yr)
+  const yItems = yr === cur ? ctx.items.filter((i) => yOf(i) >= cur) : ctx.items.filter(inYear)
+  const mine = yItems.filter((i) => i.kind === kind)
+  const b = useBrowse(yItems, kind)
+  useEffect(() => { setYr(cur) }, [ctx.items.length])
   useEffect(() => { b.reset() }, [kind])
   useEffect(() => { if (ctx.arrangeReq) { setEditing(true); ctx.clearArrange() } }, [ctx.arrangeReq])
-  useEffect(() => { if (editing) { b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
-  const allEntries = buildEntries(ctx.items, ctx.decos, kind)
+  useEffect(() => { if (editing) { setYr(cur); setYOpen(false); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
+  const allEntries = buildEntries(yItems, yr === cur ? ctx.decos : [], kind)
   const entries = b.active && !editing ? allEntries.filter((e) => e.type === 'item' && b.match(e.ref)) : allEntries
-  const year = new Date().getFullYear()
+  const year = yr === 'antes' ? `antes de ${cur - 3}` : yr
   const rated = mine.filter((i) => i.stars)
   const avg = rated.length ? (rated.reduce((a, i) => a + Number(i.stars), 0) / rated.length).toFixed(1).replace('.', ',') : null
   const swipe = useSwipe(kind, (k) => { if (cleaning) return; setSel(null); setKind(k) })
@@ -107,6 +114,25 @@ export function Home({ ctx }) {
       <div className="pad between" style={{ marginTop: 2 }}>
         <span className="light">{editing ? 'Arrastrá a donde quieras' : mine.length ? `${mine.length} ${mine.length === 1 ? KINDS[kind].label : KINDS[kind].plural}${avg ? ` · ★ ${avg}` : ''} · ${year}` : 'Todavía está vacía'}</span>
       </div>
+      {!editing && ctx.items.some((i) => yOf(i) < cur) && (
+        <div className="pad" style={{ position: 'relative', marginTop: 4, zIndex: 5 }}>
+          <button onClick={() => setYOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={yOpen} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1.5px solid var(--ink)', borderRadius: 99, padding: '3px 10px', fontWeight: 800, fontSize: 13, background: yr === cur ? 'var(--white)' : 'var(--lim)' }}>
+            <span style={{ fontFamily: 'var(--ser)', fontStyle: 'italic', fontWeight: 400, fontSize: 16 }}>{yr === 'antes' ? 'Antes' : yr}</span><span style={{ fontSize: 11 }}>{yOpen ? '▴' : '▾'}</span>
+          </button>
+          {yr !== cur && <span className="light" style={{ marginLeft: 8 }}>Año anterior · no suma al ranking</span>}
+          {yOpen && (<>
+            <div onClick={() => setYOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 1 }} />
+            <div role="listbox" style={{ position: 'absolute', left: 20, top: 34, zIndex: 2, width: 230, background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 18, padding: '6px 0', boxShadow: '0 10px 24px rgba(20,18,16,.12)' }}>
+              {[cur, cur - 1, cur - 2, cur - 3, 'antes'].map((y) => (
+                <button key={y} role="option" aria-selected={yr === y} onClick={() => { setYr(y); setYOpen(false); setSel(null) }} className="between" style={{ width: '100%', border: 0, padding: '10px 16px', fontSize: 17, fontWeight: 800, background: yr === y ? 'var(--cell)' : 'none', textAlign: 'left' }}>
+                  <span>{y === 'antes' ? 'Antes' : y}</span>
+                  {y === cur ? <span style={{ fontSize: 12, fontWeight: 300, color: 'var(--gris)' }}>suma al ranking</span> : yr === y ? <span style={{ fontSize: 14 }}>✓</span> : null}
+                </button>
+              ))}
+            </div>
+          </>)}
+        </div>
+      )}
       <TecaTabs kind={kind} setKind={(k) => { setSel(null); setKind(k) }} />
       {askPush && !editing && (
         <div className="row" style={{ margin: '12px 20px 0', padding: '10px 12px', background: 'var(--cell)', borderRadius: 16, gap: 10 }}>

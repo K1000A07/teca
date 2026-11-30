@@ -20,6 +20,7 @@ import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
 import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
 import { Contact } from './screens/Contact.jsx'
+import { Importar } from './screens/Importar.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
 
 // Guardamos el código de regalo del link (?regalo=...) hasta que la persona tenga su perfil
@@ -222,7 +223,7 @@ export default function App() {
     lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
     friend: <FriendTeca ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />,
     settings: <Settings ctx={ctx} />, privacy: <Privacy ctx={ctx} />, policy: <Policy ctx={ctx} />, terms: <Terms ctx={ctx} />, tecoins: <Tecoins ctx={ctx} />,
-    install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />,
+    install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />,
   }
   const root = stack[0].s
   return (

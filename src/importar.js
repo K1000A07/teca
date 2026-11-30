@@ -1,0 +1,124 @@
+import { unzipSync, strFromU8 } from 'fflate'
+
+// Lectura de lo que se importa desde Letterboxd (.zip o .csv) y Goodreads (.csv o link de perfil).
+// Año de cada título = año de la fecha en que se vio / leyó. Sin fecha: año en curso.
+
+export const IMPORT_COINS = 150
+export const THIS_YEAR = () => new Date().getFullYear()
+
+// CSV con comillas, comas y saltos de línea dentro de los campos
+export function parseCSV(text) {
+  const s = text.replace(/^﻿/, '')
+  const rows = []
+  let row = [], cur = '', q = false
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (q) {
+      if (c === '"') { if (s[i + 1] === '"') { cur += '"'; i++ } else q = false } else cur += c
+    } else if (c === '"') q = true
+    else if (c === ',') { row.push(cur); cur = '' }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some((x) => x !== '')) rows.push(row); row = [] }
+    else cur += c
+  }
+  if (cur !== '' || row.length) { row.push(cur); if (row.some((x) => x !== '')) rows.push(row) }
+  if (!rows.length) return []
+  const head = rows[0].map((h) => h.trim())
+  return rows.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])))
+}
+
+// Fechas: 2023-05-14, 2023/05/14, "Sun, 14 May 2023 ..." → '2023-05-14' (o null)
+export function normDate(v) {
+  if (!v) return null
+  const m = String(v).match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/)
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  const d = new Date(v)
+  if (isNaN(d)) return null
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
+function stars(v) {
+  const n = Number(String(v || '').replace(',', '.'))
+  if (!n || n < 0.5 || n > 5) return null
+  return Math.round(n * 2) / 2
+}
+const num = (v) => { const n = parseInt(v, 10); return n > 0 ? n : null }
+const clip = (s, n) => (s || '').slice(0, n)
+
+// Letterboxd: del zip usamos watched (todas), ratings, reviews y diary (fecha en que la viste)
+function fromLetterboxd(files) {
+  const by = new Map()
+  const key = (r) => r['Letterboxd URI'] || `${(r.Name || '').toLowerCase()}|${r.Year || ''}`
+  const get = (r) => { const k = key(r); if (!by.has(k)) by.set(k, { title: r.Name, year: num(r.Year) }); return by.get(k) }
+  for (const r of files.watched || []) if (r.Name) get(r)
+  for (const r of files.ratings || []) if (r.Name) get(r).stars = stars(r.Rating)
+  for (const r of files.reviews || []) if (r.Name) { const o = get(r); if (r.Review) o.review = clip(r.Review, 2000); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']); if (d) o.date = d }
+  for (const r of files.diary || []) if (r.Name) { const o = get(r); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']) || normDate(r.Date); if (d && (!o.date || d > o.date)) o.date = d }
+  return [...by.values()].filter((o) => o.title).map((o) => ({ kind: 'movie', title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || null, cover_url: null, pages: null }))
+}
+
+export async function readLetterboxd(file) {
+  const files = {}
+  if (/\.zip$/i.test(file.name) || file.type.includes('zip')) {
+    const z = unzipSync(new Uint8Array(await file.arrayBuffer()))
+    for (const [path, data] of Object.entries(z)) {
+      const base = path.split('/').pop().toLowerCase()
+      if (['diary.csv', 'watched.csv', 'ratings.csv', 'reviews.csv'].includes(base)) files[base.replace('.csv', '')] = parseCSV(strFromU8(data))
+    }
+    if (!files.watched && !files.diary && !files.ratings) throw new Error('Ese .zip no parece ser el de Letterboxd')
+  } else {
+    const rows = parseCSV(await file.text())
+    if (!rows.length || !('Name' in rows[0])) throw new Error('Ese archivo no parece ser de Letterboxd')
+    const h = Object.keys(rows[0])
+    files[h.includes('Review') ? 'reviews' : h.includes('Watched Date') ? 'diary' : h.includes('Rating') ? 'ratings' : 'watched'] = rows
+  }
+  const out = fromLetterboxd(files)
+  if (!out.length) throw new Error('No encontramos películas en ese archivo')
+  return out
+}
+
+export async function readGoodreads(file) {
+  const rows = parseCSV(await file.text())
+  if (!rows.length || !('Title' in rows[0]) || !('Author' in rows[0])) throw new Error('Ese archivo no parece ser de Goodreads')
+  const out = rows
+    .filter((r) => r.Title && (r['Exclusive Shelf'] ? r['Exclusive Shelf'] === 'read' : !!r['Date Read']))
+    .map((r) => ({ kind: 'book', title: r.Title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ''), creator: r.Author || null, year: num(r['Original Publication Year']) || num(r['Year Published']), stars: stars(r['My Rating']),
+      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']), cover_url: null, pages: num(r['Number of Pages']) }))
+  if (!out.length) throw new Error('No encontramos libros leídos en ese archivo')
+  return out
+}
+
+// Link de perfil → id numérico de Goodreads
+export function goodreadsId(link) {
+  const m = String(link || '').match(/goodreads\.com\/(?:user\/show|review\/list)\/(\d+)/i) || String(link || '').trim().match(/^(\d+)$/)
+  return m ? m[1] : null
+}
+
+export async function readGoodreadsProfile(link) {
+  const id = goodreadsId(link)
+  if (!id) throw new Error('Pegá el link de tu perfil de Goodreads (goodreads.com/user/show/...)')
+  const r = await fetch(`/api/goodreads?id=${id}`)
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'No pudimos leer ese perfil. Revisá que sea público.')
+  if (!j.books?.length) throw new Error('No encontramos libros leídos en ese perfil. ¿Es público?')
+  return j.books.map((b) => ({ kind: 'book', title: b.title, creator: b.author || null, year: b.year || null, stars: stars(b.stars), review: b.review || null, date: normDate(b.date), cover_url: b.cover || null, pages: b.pages || null }))
+}
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Arma las filas a guardar y descarta duplicados (mismo título y mismo año de visto/leído, contra lo que ya está y dentro del archivo)
+export function prepare(list, existing, uid) {
+  const cur = THIS_YEAR()
+  const seen = new Set(existing.map((i) => `${i.kind}|${norm(i.title)}|${String(i.finished_at || '').slice(0, 4)}`))
+  const rows = []
+  let dup = 0
+  for (const o of list) {
+    const date = o.date || `${cur}-01-01`
+    const k = `${o.kind}|${norm(o.title)}|${date.slice(0, 4)}`
+    if (seen.has(k)) { dup++; continue }
+    seen.add(k)
+    rows.push({ user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
+      stars: o.stars || null, review: o.review || null, finished_at: date, coins: 0, imported: true, tilt: 0,
+      seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null })
+  }
+  return { rows, dup }
+}

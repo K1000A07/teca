@@ -1,0 +1,128 @@
+import { useRef, useState } from 'react'
+import { sb } from '../supabase.js'
+import { Back, Sheet } from '../ui.jsx'
+import { IMPORT_COINS, THIS_YEAR, prepare, readGoodreads, readGoodreadsProfile, readLetterboxd } from '../importar.js'
+
+// "Importar lo que ya viste": Letterboxd (.zip/.csv) y Goodreads (link de perfil o .csv).
+// El tutorial se muestra la primera vez que se toca la fila de Ajustes (importar1 en tour_seen).
+export const IMPORTAR_SEEN = 'importar1'
+
+const Num = ({ n }) => <div style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13 }}>{n}</div>
+const Step = ({ n, children }) => <div className="row" style={{ gap: 12, alignItems: 'flex-start', marginTop: 14, fontSize: 15, lineHeight: 1.35 }}><Num n={n} />{children}</div>
+const ext = (href, t) => <a href={href} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 8, border: '1.5px solid var(--ink)', borderRadius: 99, padding: '7px 14px', fontSize: 13, fontWeight: 800, color: 'var(--ink)', textDecoration: 'none' }}>{t} ↗</a>
+
+export function ImportTutorial({ onClose }) {
+  const y = THIS_YEAR()
+  return (
+    <Sheet onClose={onClose}>
+      <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: 0 }}>Importá lo que <span className="teca">ya viste</span></h2>
+      <Step n={1}><div><b style={{ fontWeight: 800 }}>{IMPORT_COINS} tecoins, una vez por cuenta.</b> Si después subís otra lista, se suman títulos pero no tecoins.</div></Step>
+      <Step n={2}><div><b style={{ fontWeight: 800 }}>El ranking cuenta solo {y}.</b> Los títulos de otros años quedan en tu estante.</div></Step>
+      <Step n={3}><div><b style={{ fontWeight: 800 }}>Revisá cada título.</b> Algunas reseñas o datos pueden no pasar.</div></Step>
+      <div className="light" style={{ marginTop: 22, borderTop: '1px solid var(--line)', paddingTop: 14, letterSpacing: '.18em' }}>Cómo sacar el archivo</div>
+      <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.4 }}><b style={{ fontWeight: 800 }}>Goodreads:</b> Mis libros → Importar y exportar → Exportar biblioteca.</p>
+      {ext('https://www.goodreads.com/review/import', 'Abrir Goodreads')}
+      <p style={{ margin: '6px 0 0', fontWeight: 300, fontSize: 12, color: 'var(--gris)' }}>Descargar solo desde la web, no desde la app de Goodreads.</p>
+      <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.4 }}><b style={{ fontWeight: 800 }}>Letterboxd:</b> Configuración → Datos → Exportar tus datos. Se baja un .zip: subilo tal cual, sin descomprimir.</p>
+      {ext('https://letterboxd.com/settings/data/', 'Abrir Letterboxd')}
+      <p style={{ margin: '6px 0 0', fontWeight: 300, fontSize: 12, color: 'var(--gris)' }}>Descargar solo desde la web, no desde la app de Letterboxd.</p>
+      <button className="btn" style={{ marginTop: 24 }} onClick={onClose}>Entendido</button>
+    </Sheet>
+  )
+}
+
+function Result({ r, onClose }) {
+  return (
+    <Sheet onClose={onClose}>
+      <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: 0 }}>¡Listo!</h2>
+      <p className="body" style={{ margin: '12px 0 0', lineHeight: 1.45 }}>
+        {r.n === 0 ? 'No había títulos nuevos para cargar.' : <>Cargamos <b>{r.n}</b> {r.n === 1 ? 'título' : 'títulos'}.</>}
+        {r.dup > 0 && <> Ignoramos <b>{r.dup}</b> que ya tenías.</>}
+      </p>
+      <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>{r.coins ? <b>+{r.coins} tecoins.</b> : 'Los tecoins de la importación ya los recibiste.'}</p>
+      <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, color: 'var(--gris)' }}>Revisá cada título: algunas reseñas o datos pueden no haber pasado.</p>
+      <button className="btn" style={{ marginTop: 22 }} onClick={onClose}>Ver mi estante</button>
+    </Sheet>
+  )
+}
+
+const card = (strong) => ({ marginTop: 14, background: '#fff', border: strong ? '1.5px solid var(--ink)' : '1px solid #cfcbc2', borderRadius: 18, padding: 16 })
+const drop = { display: 'block', width: '100%', border: '1.5px dashed var(--ink)', borderRadius: 14, padding: '16px 12px', textAlign: 'center', fontSize: 14, fontWeight: 300, background: 'none', color: 'var(--ink)' }
+
+export function Importar({ ctx, first }) {
+  const seen = (ctx.profile.tour_seen || []).includes(IMPORTAR_SEEN)
+  const [tuto, setTuto] = useState(!!first && !seen)
+  const [busy, setBusy] = useState(false)
+  const [res, setRes] = useState(null)
+  const [link, setLink] = useState('')
+  const lb = useRef(), gr = useRef()
+
+  function closeTuto() {
+    setTuto(false)
+    if (!seen) {
+      const nuevo = [...(ctx.profile.tour_seen || []), IMPORTAR_SEEN]
+      ctx.setProfile((p) => ({ ...p, tour_seen: nuevo }))
+      sb.from('profiles').update({ tour_seen: nuevo }).eq('id', ctx.uid).then(() => {})
+    }
+  }
+
+  async function run(read) {
+    if (busy) return
+    setBusy(true)
+    try {
+      const list = await read()
+      const { rows, dup } = prepare(list, ctx.items, ctx.uid)
+      let saved = []
+      for (let i = 0; i < rows.length; i += 100) {
+        const { data, error } = await sb.from('items').insert(rows.slice(i, i + 100)).select()
+        if (error) throw new Error('No se pudo guardar: ' + error.message)
+        saved = saved.concat(data)
+      }
+      if (saved.length) ctx.setItems((xs) => [...xs, ...saved])
+      let coins = 0
+      if (saved.length) {
+        const { data } = await sb.rpc('reclamar_importar')
+        coins = data || 0
+        if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true }))
+      }
+      setRes({ n: saved.length, dup, coins, kind: list[0]?.kind })
+    } catch (e) {
+      ctx.say(e.message || 'No se pudo importar')
+    }
+    setBusy(false)
+  }
+  const pick = (read) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f)) }
+
+  return (
+    <div>
+      <Back title="Importar" onBack={ctx.back} />
+      <div className="pad">
+        <p className="body" style={{ margin: '4px 0 0', lineHeight: 1.35 }}>Subí lo que ya viste y sumá {IMPORT_COINS} tecoins.</p>
+
+        <div style={card(true)}>
+          <div className="between"><div className="light" style={{ letterSpacing: '.18em' }}>Letterboxd</div></div>
+          <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Subir archivo</div>
+          <input ref={lb} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={pick(readLetterboxd)} />
+          <button style={{ ...drop, marginTop: 12 }} disabled={busy} onClick={() => lb.current.click()}>{busy ? 'Importando…' : 'Elegí el .zip o el .csv que bajaste de Letterboxd'}</button>
+          <p style={{ margin: '10px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Trae todas tus películas, de todos los años.</p>
+        </div>
+
+        <div style={card(false)}>
+          <div className="light" style={{ letterSpacing: '.18em' }}>Goodreads</div>
+          <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Conectar con tu perfil</div>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Pegá el link de tu perfil" inputMode="url" autoCapitalize="none" autoCorrect="off"
+            style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', border: '1px solid #cfcbc2', borderRadius: 12, padding: '11px 12px', fontSize: 14, fontFamily: 'inherit', background: '#fff' }} />
+          <button className="btn" style={{ marginTop: 10, padding: 11, fontSize: 16 }} disabled={busy || !link.trim()} onClick={() => run(() => readGoodreadsProfile(link))}>{busy ? 'Importando…' : 'Conectar'}</button>
+          <p style={{ margin: '10px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Trae hasta 100 libros leídos. ¿Tenés más? Subí el archivo de la web de Goodreads.</p>
+          <div className="light" style={{ marginTop: 14, letterSpacing: '.18em' }}>O subir el archivo</div>
+          <input ref={gr} type="file" accept=".csv,text/csv" hidden onChange={pick(readGoodreads)} />
+          <button style={{ ...drop, marginTop: 8, padding: '14px 12px' }} disabled={busy} onClick={() => gr.current.click()}>Elegí el .csv que bajaste de Goodreads</button>
+        </div>
+
+        <p style={{ margin: '16px 0 28px', textAlign: 'center', fontWeight: 300, fontSize: 12, color: 'var(--gris)', lineHeight: 1.6 }}>{IMPORT_COINS} tecoins, una sola vez por cuenta ·<br /><button className="linkbtn" style={{ fontSize: 12, color: 'var(--ink)' }} onClick={() => setTuto(true)}>Ver tutorial</button></p>
+      </div>
+      {tuto && <ImportTutorial onClose={closeTuto} />}
+      {res && <Result r={res} onClose={() => { const k = res.kind; setRes(null); if (k) ctx.setTeca(k); ctx.tab('lib') }} />}
+    </div>
+  )
+}

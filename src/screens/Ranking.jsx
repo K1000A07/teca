@@ -35,7 +35,7 @@ export function Ranking({ ctx }) {
         <span className="light" style={{ marginLeft: 6, letterSpacing: '.1em' }}>por club, muy pronto</span>
       </div>
       <div className="row" style={{ gap: 6, padding: '8px 20px 0' }}>
-        {[['month', 'mes'], ['year', 'año'], ['all', 'siempre']].map(([k, l]) => <button key={k} className={`chip ${period === k ? 'lim' : ''}`} onClick={() => setPeriod(k)}>{l}</button>)}
+        {[['month', 'mes'], ['year', 'año']].map(([k, l]) => <button key={k} className={`chip ${period === k ? 'lim' : ''}`} onClick={() => setPeriod(k)}>{l}</button>)}
       </div>
       {rows === null ? <p className="pad body muted" style={{ marginTop: 30 }}>Cargando…</p> : (<>
         <div className="row" style={{ alignItems: 'flex-end', gap: 8, padding: '22px 20px 0' }}>
