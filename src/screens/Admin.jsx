@@ -292,7 +292,7 @@ function PushPanel({ session, say }) {
   const [count, setCount] = useState(null)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
-  const [url, setUrl] = useState('/')
+  const [url, setUrl] = useState('/app')
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState(null)
   useEffect(() => { sb.rpc('admin_push_count').then(({ data }) => setCount(data ?? 0)) }, [])
@@ -312,7 +312,7 @@ function PushPanel({ session, say }) {
         <Stat n={count ?? '…'} label="Personas con avisos activados" sub="Les llega al celu, aunque tengan la app cerrada" bg="#E6F04A" />
         <label className="field"><span className="light">Título · hasta 80 caracteres</span><input className="input" maxLength={80} required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="¡Llegó el ranking del año! 🏆" /></label>
         <label className="field"><span className="light">Texto · hasta 200 caracteres</span><textarea className="input" maxLength={200} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Armá tu top 3 de libros, pelis y series de 2026." /></label>
-        <div className="field"><span className="light">Al tocarla, abre</span><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{[['/', 'Mi teca'], ['/?tab=friends', 'Amigos'], ['/?tab=rank', 'Ranking']].map(([u, l]) => <button type="button" key={u} className={`chip ${url === u ? 'on' : ''}`} onClick={() => setUrl(u)}>{l}</button>)}</div></div>
+        <div className="field"><span className="light">Al tocarla, abre</span><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{[['/app', 'Mi teca'], ['/app?tab=friends', 'Amigos'], ['/app?tab=rank', 'Ranking'], ['/app?tab=me', 'Mi perfil']].map(([u, l]) => <button type="button" key={u} className={`chip ${url === u ? 'on' : ''}`} onClick={() => setUrl(u)}>{l}</button>)}</div></div>
         <div style={{ marginTop: 18 }}><button className="btn" disabled={busy || !count}>{busy ? 'Mandando…' : 'Mandar aviso'}</button></div>
         {last && <p className="body" style={{ fontSize: 14, marginTop: 12 }}>Listo: llegó a {last.sent} {last.sent === 1 ? 'celu' : 'celus'}{last.gone ? ` (${last.gone} ya no tenían la app y los sacamos de la lista)` : ''}.</p>}
       </form>
