@@ -58,7 +58,7 @@ function Result({ r, onClose }) {
       <p className="body" style={{ margin: '12px 0 0', lineHeight: 1.45 }}>
         {r.n === 0 && !r.fixed ? 'No había títulos nuevos para cargar.' : r.n === 0 ? null : <>Cargamos <b>{r.n}</b> {r.n === 1 ? 'título' : 'títulos'}.</>}
         {r.dup > 0 && <> Ignoramos <b>{r.dup}</b> que ya tenías.</>}
-        {r.fixed > 0 && <> Les pusimos fecha a <b>{r.fixed}</b> que ya estaban.</>}
+        {r.fixed > 0 && <> Completamos <b>{r.fixed}</b> que ya estaban (fecha, reseña o estrellas).</>}
       </p>
       <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>{r.coins ? <b>+{r.coins} tecoins.</b> : 'Los tecoins de la importación ya los recibiste.'}</p>
       <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, color: 'var(--gris)' }}>Revisá cada título: algunas reseñas o datos pueden no haber pasado.</p>
@@ -111,8 +111,8 @@ export function Importar({ ctx, first }) {
       let fixed = 0
       for (let i = 0; i < fixes.length; i += 10) {
         await Promise.all(fixes.slice(i, i + 10).map(async (f) => {
-          const { error } = await sb.from('items').update({ finished_at: f.finished_at, sin_fecha: false }).eq('id', f.id)
-          if (!error) { fixed++; ctx.setItems((xs) => xs.map((x) => (x.id === f.id ? { ...x, finished_at: f.finished_at, sin_fecha: false } : x))) }
+          const { error } = await sb.from('items').update(f.patch).eq('id', f.id)
+          if (!error) { fixed++; ctx.setItems((xs) => xs.map((x) => (x.id === f.id ? { ...x, ...f.patch } : x))) }
         }))
       }
       let coins = 0

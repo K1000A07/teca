@@ -109,18 +109,34 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 // Arma las filas a guardar y descarta duplicados (mismo título y mismo año de visto/leído, contra lo que ya está y dentro del archivo)
 export function prepare(list, existing, uid) {
   const cur = THIS_YEAR()
-  const seen = new Set(existing.map((i) => `${i.kind}|${norm(i.title)}|${String(i.finished_at || '').slice(0, 4)}`))
+  const byKey = new Map(existing.map((i) => [`${i.kind}|${norm(i.title)}|${String(i.finished_at || '').slice(0, 4)}`, i]))
   // Lo que se importó antes sin fecha: si ahora llega con fecha, se le pone la fecha en vez de duplicarlo
   const undated = new Map(existing.filter((i) => i.sin_fecha).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
   const rows = [], fixes = []
+  const fixed = new Set()
+  // Completa lo que le faltaba a un título que ya estaba (reseña, estrellas) sin pisar nada
+  const fill = (it, o, patch = {}) => {
+    if (o.review && !it.review) patch.review = o.review
+    if (o.stars && !it.stars) patch.stars = o.stars
+    return patch
+  }
+  const addFix = (it, patch) => { if (!Object.keys(patch).length) return false; fixes.push({ id: it.id, patch }); fixed.add(it.id); return true }
   let dup = 0
   for (const o of list) {
     const nk = `${o.kind}|${norm(o.title)}`
-    if (o.date && undated.has(nk)) { fixes.push({ id: undated.get(nk).id, finished_at: o.date }); undated.delete(nk); continue }
+    const u = undated.get(nk)
+    if (u && !fixed.has(u.id) && (o.date || o.review || o.stars)) {
+      const patch = fill(u, o, o.date ? { finished_at: o.date, sin_fecha: false } : {})
+      if (addFix(u, patch)) { undated.delete(nk); continue }
+    }
     const date = o.date || `${cur}-01-01`
     const k = `${nk}|${date.slice(0, 4)}`
-    if (seen.has(k)) { dup++; continue }
-    seen.add(k)
+    const it = byKey.get(k)
+    if (it) {
+      if (!fixed.has(it.id) && addFix(it, fill(it, o))) continue
+      dup++; continue
+    }
+    byKey.set(k, { id: null })
     rows.push({ user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
       stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, coins: 0, imported: true, tilt: 0,
       seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null })

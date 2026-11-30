@@ -97,7 +97,7 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
   }
   const toggleSave = () => saveIt(ctx, it)
 
-  const meta = [current.kind === 'book' ? (current.format === 'ebook' ? 'ebook' : 'en papel') : current.seen_where === 'cine' ? 'en el cine' : current.platform ? `en ${current.platform}` : 'en casa', fmtDate(current.finished_at)]
+  const meta = [current.kind === 'book' ? (current.format === 'ebook' ? 'ebook' : 'en papel') : current.seen_where === 'cine' ? 'en el cine' : current.platform ? `en ${current.platform}` : 'en casa', current.sin_fecha ? null : fmtDate(current.finished_at)].filter(Boolean)
   return (
     <div ref={top}>
       <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 18px' }}><div style={{ transform: 'rotate(-3deg)' }}><Cover it={current} w={108} /></div></div>
