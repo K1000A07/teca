@@ -137,8 +137,12 @@ export function FriendTeca({ ctx, person: initial }) {
       sb.from('items').select('*').eq('user_id', initial.id).order('position', { ascending: true, nullsFirst: false }).order('created_at'),
     ]).then(([p, { data }]) => { setItems(data || []); setKind(firstTeca(data, p.data?.default_teca)) })
   }, [initial.id])
-  const b = useBrowse(items || [], kind)
-  useEffect(() => { b.reset() }, [kind])
+  const [yr, setYr] = useState('todas')
+  const yOf = (i) => Number(String(i.finished_at || i.created_at || '').slice(0, 4)) || new Date().getFullYear()
+  const years = [...new Set((items || []).filter((i) => i.kind === kind).map(yOf))].sort((a, b) => b - a)
+  const viewItems = items && yr !== 'todas' ? items.filter((i) => yOf(i) === yr) : (items || [])
+  const b = useBrowse(viewItems, kind)
+  useEffect(() => { b.reset(); setYr('todas') }, [kind])
   const swipe = useSwipe(kind, setKind)
   const canSee = isFriend || person.teca_public
   const common = (items || []).filter((i) => ctx.items.some((m) => m.kind === i.kind && m.title.toLowerCase() === i.title.toLowerCase())).length
@@ -170,10 +174,17 @@ export function FriendTeca({ ctx, person: initial }) {
       {action && <div className="pad" style={{ marginTop: 10 }}>{action}</div>}
       {canSee ? (<>
         <TecaTabs kind={kind} setKind={setKind} />
+        {items && years.length > 1 && (
+          <div className="pad" style={{ display: 'flex', gap: 6, overflowX: 'auto', marginTop: 10 }}>
+            {['todas', ...years].map((y) => (
+              <button key={y} onClick={() => setYr(y)} aria-pressed={yr === y} style={{ flex: 'none', border: '1.5px solid var(--ink)', borderRadius: 99, padding: '6px 12px', fontWeight: 800, fontSize: 13, background: yr === y ? 'var(--ink)' : 'none', color: yr === y ? 'var(--lim)' : 'var(--ink)' }}>{y === 'todas' ? 'Todas' : y}</button>
+            ))}
+          </div>
+        )}
         {items && items.some((i) => i.kind === kind) && <BrowseBar b={b} kind={kind} />}
         <div style={{ height: 24 }} />
         {items && b.view === 'list' && <ListView items={b.shown} kind={kind} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} empty="No hay nada con esa búsqueda." />}
-        {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(items, decos, kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}
+        {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(viewItems, yr === 'todas' ? decos : [], kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}
       </>) : (
         <div className="pad" style={{ marginTop: 24 }}>
           <div className="card" style={{ textAlign: 'center', padding: 24 }}>
