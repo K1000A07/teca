@@ -21,6 +21,7 @@ import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
 import { Contact } from './screens/Contact.jsx'
 import { Importar } from './screens/Importar.jsx'
+import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
 
 // Guardamos el código de regalo del link (?regalo=...) hasta que la persona tenga su perfil
@@ -185,6 +186,25 @@ export default function App() {
     setProfile((p) => ({ ...p, tour_seen: nuevo }))
     sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
   }, [profile?.tour_seen, uid])
+  // Ventana "Importar títulos": una vez, en una sesión sin otros tutoriales, y nunca a quien ya importó.
+  // Cualquier tutorial que aparezca (inicio, regalo, estante) tapa la ventana por toda esa sesión.
+  const [ventana, setVentana] = useState(false)
+  const tourPending = !!profile && !seenNow.includes('tour2') && !localStorage.getItem(`teca.tour2.${uid}`)
+  useEffect(() => { if (tour || tourPending || giftTour || giftPending || showEstante) sessionStorage.setItem('teca.tutoSesion', '1') }, [tour, tourPending, giftTour, giftPending, showEstante])
+  const ventanaOk = !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  useEffect(() => {
+    if (!ventanaOk || ventana) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) setVentana(true) }, 2000)
+    return () => clearTimeout(t)
+  }, [ventanaOk, ventana])
+  const ventanaSeen = useCallback(() => {
+    setVentana(false)
+    const seen = profile?.tour_seen || []
+    if (seen.includes(VENTANA_SEEN)) return
+    const nuevo = [...seen, VENTANA_SEEN]
+    setProfile((p) => ({ ...p, tour_seen: nuevo }))
+    sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
+  }, [profile?.tour_seen, uid])
   const startTour = useCallback(() => { setStack([{ s: 'lib' }]); setTeca('book'); setTimeout(() => setTour(true), 300) }, [])
 
   // ----- navegación con el botón "atrás" del celu -----
@@ -237,6 +257,7 @@ export default function App() {
       {tour && !sheet && stack.length === 1 && <Tutorial news={tour === 'news'} onDone={endTour} />}
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
+      {ventana && ventanaOk && <ImportVentana onLater={ventanaSeen} onImport={() => { ventanaSeen(); go('importar', { first: true }) }} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />

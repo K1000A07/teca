@@ -15,7 +15,7 @@ export function ImportTutorial({ onClose }) {
   const y = THIS_YEAR()
   return (
     <Sheet onClose={onClose}>
-      <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: 0 }}>Importá lo que <span className="teca">ya viste</span></h2>
+      <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: 0 }}>Importar títulos</h2>
       <Step n={1}><div><b style={{ fontWeight: 800 }}>{IMPORT_COINS} tecoins, una vez por cuenta.</b> Si después subís otra lista, se suman títulos pero no tecoins.</div></Step>
       <Step n={2}><div><b style={{ fontWeight: 800 }}>El ranking cuenta solo {y}.</b> Los títulos de otros años quedan en tu estante.</div></Step>
       <Step n={3}><div><b style={{ fontWeight: 800 }}>Revisá cada título.</b> Algunas reseñas o datos pueden no pasar.</div></Step>
