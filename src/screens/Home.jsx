@@ -111,18 +111,16 @@ export function Home({ ctx }) {
       {editing ? (
         <div className="top"><h1 className="h" style={{ fontSize: 30 }}>Acomodando</h1></div>
       ) : <TopBar title={<Teca pre={`Mi ${KINDS[kind].teca}`} />} ctx={ctx} />}
-      <div className="pad between" style={{ marginTop: 2 }}>
-        <span className="light">{editing ? 'Arrastrá a donde quieras' : mine.length ? `${mine.length} ${mine.length === 1 ? KINDS[kind].label : KINDS[kind].plural}${avg ? ` · ★ ${avg}` : ''} · ${year}` : 'Todavía está vacía'}</span>
-      </div>
-      {!editing && ctx.items.some((i) => yOf(i) < cur) && (
-        <div className="pad" style={{ position: 'relative', marginTop: 4, zIndex: 5 }}>
-          <button onClick={() => setYOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={yOpen} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1.5px solid var(--ink)', borderRadius: 99, padding: '3px 10px', fontWeight: 800, fontSize: 13, background: yr === cur ? 'var(--white)' : 'var(--lim)' }}>
-            <span style={{ fontFamily: 'var(--ser)', fontStyle: 'italic', fontWeight: 400, fontSize: 16 }}>{yr === 'antes' ? 'Antes' : yr}</span><span style={{ fontSize: 11 }}>{yOpen ? '▴' : '▾'}</span>
-          </button>
-          {yr !== cur && <span className="light" style={{ marginLeft: 8 }}>Año anterior · no suma al ranking</span>}
+      <div className="pad" style={{ marginTop: 2, position: 'relative', zIndex: 5 }}>
+        <span className="light">{editing ? 'Arrastrá a donde quieras' : mine.length ? `${mine.length} ${mine.length === 1 ? KINDS[kind].label : KINDS[kind].plural}${avg ? ` · ★ ${avg}` : ''} · ` : 'Todavía está vacía'}
+          {!editing && mine.length > 0 && (ctx.items.some((i) => yOf(i) < cur) ? (
+            <button onClick={() => setYOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={yOpen} style={{ border: 0, background: 'none', padding: 0, color: 'var(--ink)', fontStyle: 'normal', fontWeight: 800, fontSize: 'inherit', borderBottom: '1.5px solid var(--ink)', lineHeight: 1.2 }}>{year}{yOpen ? ' ▴' : ' ▾'}</button>
+          ) : year)}
+        </span>
+        {!editing && yr !== cur && ctx.items.some((i) => yOf(i) < cur) && <span className="light" style={{ display: 'block', marginTop: 2 }}>Año anterior · no suma al ranking</span>}
           {yOpen && (<>
             <div onClick={() => setYOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 1 }} />
-            <div role="listbox" style={{ position: 'absolute', left: 20, top: 34, zIndex: 2, width: 230, background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 18, padding: '6px 0', boxShadow: '0 10px 24px rgba(20,18,16,.12)' }}>
+            <div role="listbox" style={{ position: 'absolute', left: 0, top: 30, zIndex: 2, width: 230, background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 18, padding: '6px 0', boxShadow: '0 10px 24px rgba(20,18,16,.12)' }}>
               {[cur, cur - 1, cur - 2, cur - 3, 'antes'].map((y) => (
                 <button key={y} role="option" aria-selected={yr === y} onClick={() => { setYr(y); setYOpen(false); setSel(null) }} className="between" style={{ width: '100%', border: 0, padding: '10px 16px', fontSize: 17, fontWeight: 800, background: yr === y ? 'var(--cell)' : 'none', textAlign: 'left' }}>
                   <span>{y === 'antes' ? 'Antes' : y}</span>
@@ -131,8 +129,7 @@ export function Home({ ctx }) {
               ))}
             </div>
           </>)}
-        </div>
-      )}
+      </div>
       <TecaTabs kind={kind} setKind={(k) => { setSel(null); setKind(k) }} />
       {askPush && !editing && (
         <div className="row" style={{ margin: '12px 20px 0', padding: '10px 12px', background: 'var(--cell)', borderRadius: 16, gap: 10 }}>
