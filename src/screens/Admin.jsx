@@ -8,6 +8,7 @@ import { BudgetPanel, DocsPanel } from './Work.jsx'
 import { ImpressionsPanel } from './Impressions.jsx'
 import { MetasPanel } from './Metas.jsx'
 import { MessagesPanel } from './Messages.jsx'
+import { AutoPanel } from './AutoPush.jsx'
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit' }) : '—')
 const DAY = 864e5
@@ -147,6 +148,40 @@ function Origins({ users }) {
   )
 }
 
+// Celu y avisos de cada persona (ver supabase/33_avisos_automaticos.sql)
+const CELU = (u) => !u.device ? null : u.device === 'ios' ? (u.installed ? 'iPhone · app instalada' : 'iPhone · Safari') : u.device === 'android' ? (u.installed ? 'Android · app instalada' : 'Android · navegador') : 'Compu'
+const AV = { on: ['Activados', '#E6F04A', '#B9C51A'], ios: ['iPhone sin instalar', '#141210', '#141210'], pend: ['Pendientes', '#A9C6F2', '#A9C6F2'], blk: ['Bloqueados', '#E8A3A3', '#D96A6A'], pc: ['En compu', '#C2B9A8', '#C2B9A8'], na: ['Sin dato', 'rgba(20,18,16,.15)', '#ccc'] }
+const AV_ONE = { on: 'Activados', ios: 'Falta instalar', pend: 'Pendiente', blk: 'Bloqueados', pc: 'Compu (no se pide)', na: 'Sin dato' }
+const AV_SUB = { ios: 'En Safari no se pueden pedir: primero tienen que agregar teca al inicio.', pend: 'Pueden activarlos: tocaron "Ahora no" o todavía no vieron el cartel.', blk: 'Tocaron "No permitir". Solo se destraba desde los ajustes del celu.', pc: 'En compu no se piden.', na: 'No volvieron a abrir teca desde que se empezó a medir.' }
+const avOf = (u) => u.has_push ? 'on' : !u.device ? 'na' : u.push_state === 'denied' ? 'blk' : u.device === 'ios' && !u.installed ? 'ios' : u.device === 'desktop' ? 'pc' : 'pend'
+function BarCard({ title, rows, total }) {
+  const max = Math.max(1, ...rows.map((r) => r.n))
+  return (
+    <div className="card" style={{ padding: 20 }}>
+      <div className="between"><span style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em' }}>{title}</span><span className="light">{total} personas</span></div>
+      <div style={{ marginTop: 14, display: 'grid', gap: 12 }}>
+        {rows.filter((r) => r.n).map((r) => (
+          <div key={r.l}>
+            <div className="between" style={{ fontSize: 14 }}><span style={{ fontWeight: 800 }}>{r.l}</span><b>{r.n}</b></div>
+            <div style={{ height: 10, borderRadius: 99, background: 'var(--cell)', marginTop: 6, overflow: 'hidden' }}><div style={{ width: `${(r.n / max) * 100}%`, height: '100%', background: r.bg, borderRadius: 99 }} /></div>
+            {r.sub && <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>{r.sub}</div>}
+          </div>))}
+      </div>
+    </div>
+  )
+}
+function PushCards({ users }) {
+  const c = {}; users.forEach((u) => { const k = avOf(u); c[k] = (c[k] || 0) + 1 })
+  const d = {}; users.forEach((u) => { const k = CELU(u) || 'Sin dato'; d[k] = (d[k] || 0) + 1 })
+  const DBG = { 'iPhone · app instalada': '#E6F04A', 'iPhone · Safari': '#141210', 'Android · app instalada': '#A9C6F2', 'Android · navegador': '#7E9CC9', Compu: '#C2B9A8', 'Sin dato': 'rgba(20,18,16,.15)' }
+  return (
+    <div className="admin-two" style={{ marginTop: 18 }}>
+      <BarCard title="Avisos" total={users.length} rows={Object.keys(AV).map((k) => ({ l: AV[k][0], n: c[k] || 0, bg: AV[k][1], sub: AV_SUB[k] }))} />
+      <BarCard title="Desde dónde usan teca" total={users.length} rows={Object.keys(DBG).map((k) => ({ l: k, n: d[k] || 0, bg: DBG[k] }))} />
+    </div>
+  )
+}
+
 function UserRow({ u, open, onToggle, canManage, onMenu }) {
   const [items, setItems] = useState(null)
   useEffect(() => { if (open && !items) sb.from('items').select('*').eq('user_id', u.id).order('created_at', { ascending: false }).then(({ data }) => setItems(data || [])) }, [open])
@@ -161,10 +196,12 @@ function UserRow({ u, open, onToggle, canManage, onMenu }) {
       <td><span className="row" style={{ gap: 4 }}><Coin s={14} />{u.coins}</span></td>
       <td>{u.friends}</td>
       <OriginCell u={u} />
+      <td style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>{CELU(u) || <span className="muted">—</span>}</td>
+      <td style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', marginRight: 6, background: AV[avOf(u)][2] }} />{AV_ONE[avOf(u)]}</td>
       {canManage && <td style={{ width: 40, textAlign: 'right' }}>{!u.is_founder && <button type="button" aria-label="Más opciones" className="linkbtn" style={{ fontSize: 20, padding: '2px 8px' }} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(u, r.left - 180, r.bottom + 4) }}>⋯</button>}</td>}
     </tr>
     {open && (
-      <tr><td colSpan={9} style={{ background: 'var(--cell)', padding: '6px 16px 18px' }}>
+      <tr><td colSpan={11} style={{ background: 'var(--cell)', padding: '6px 16px 18px' }}>
         {items === null ? 'Cargando…' : !items.length ? <span className="muted">Todavía no cargó nada.</span> : (
           <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingTop: 6 }}>
             {items.map((it) => <div key={it.id} style={{ flex: 'none', width: 92 }}><Cover it={it} w={92} /><div style={{ fontWeight: 800, fontSize: 12.5, marginTop: 6, lineHeight: 1.1 }}>{it.title}</div><div className="muted" style={{ fontSize: 11 }}>{KINDS[it.kind].label} · {fmt(it.created_at)}</div></div>)}
@@ -247,6 +284,7 @@ export function AdminApp({ session, profile, say }) {
           <Stat n={users.filter((u) => ['regalo', 'invitacion'].includes(origOf(u))).length} label="Invitados" sub="entraron con un link de regalo o de invitación" bg="#E3EDFB" />
         </div>
         <div className="admin-two" style={{ marginTop: 18 }}><Bars items={items} /><Origins users={users} /></div>
+        <PushCards users={users} />
         <div className="admin-two" style={{ marginTop: 18 }}>
           <div className="card" style={{ padding: 20 }}>
             <div style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em', marginBottom: 6 }}>Últimos en sumarse</div>
@@ -261,7 +299,7 @@ export function AdminApp({ session, profile, say }) {
         <input className="input" style={{ maxWidth: 360 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, usuario o mail" />
         <div style={{ overflowX: 'auto', marginTop: 16 }}>
           <table className="admin-table">
-            <thead><tr><th>Persona</th><th>Mail</th><th>Se sumó</th><th>Última vez</th><th>Títulos</th><th>Tecoins</th><th>Amigos</th><th>De dónde viene</th>{access.founder && !access.legacy && <th />}</tr></thead>
+            <thead><tr><th>Persona</th><th>Mail</th><th>Se sumó</th><th>Última vez</th><th>Títulos</th><th>Tecoins</th><th>Amigos</th><th>De dónde viene</th><th>Celu</th><th>Avisos</th>{access.founder && !access.legacy && <th />}</tr></thead>
             <tbody>{filteredUsers.map((u) => <UserRow key={u.id} u={u} open={open === u.id} onToggle={() => setOpen(open === u.id ? null : u.id)} canManage={access.founder && !access.legacy} onMenu={(usr, x, y) => setMenu({ u: usr, x, y })} />)}</tbody>
           </table>
         </div>
@@ -289,6 +327,16 @@ export function AdminApp({ session, profile, say }) {
 }
 
 function PushPanel({ session, say }) {
+  const [mode, setMode] = useState('now')
+  return (<>
+    <div className="row" style={{ gap: 0, background: 'var(--cell)', borderRadius: 99, padding: 4, width: 'fit-content', marginBottom: 22 }}>
+      {[['now', 'Mandar ahora'], ['auto', 'Automáticas']].map(([k, l]) => <button key={k} onClick={() => setMode(k)} style={{ border: 0, borderRadius: 99, padding: '9px 18px', fontWeight: 800, fontSize: 14.5, letterSpacing: '-0.02em', cursor: 'pointer', background: mode === k ? 'var(--ink)' : 'transparent', color: mode === k ? 'var(--lim)' : 'var(--ink)' }}>{l}</button>)}
+    </div>
+    {mode === 'auto' ? <AutoPanel say={say} /> : <PushNow session={session} say={say} />}
+  </>)
+}
+
+function PushNow({ session, say }) {
   const [count, setCount] = useState(null)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')

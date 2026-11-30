@@ -13,6 +13,7 @@ import { NEWS_KEY, Tutorial, InstallSheet, isStandalone } from './screens/Tutori
 import { AdminApp } from './screens/Admin.jsx'
 import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
 import { saveOrigin } from './origin.js'
+import { reportDevice } from './device.js'
 import { Shop } from './screens/Arrange.jsx'
 import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
 import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
@@ -142,6 +143,7 @@ export default function App() {
       if (data > 0) { setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + data })); setSheet({ t: 'gift', coins: data, from: info?.[0]?.inviter }) }
     })()
   }, [profile?.id])
+  useEffect(() => { if (profile?.id) reportDevice() }, [profile?.id])
   const [refs, setRefs] = useState([])
   const [saveRewards, setSaveRewards] = useState([])
   useEffect(() => {

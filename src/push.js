@@ -19,6 +19,7 @@ export async function enablePush(uid) {
   const j = sub.toJSON()
   const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, user_id: uid, p256dh: j.keys.p256dh, auth: j.keys.auth })
   if (error) throw error
+  import('./device.js').then((m) => m.reportDevice())
   return true
 }
 export async function disablePush() {
@@ -27,4 +28,5 @@ export async function disablePush() {
   if (!sub) return
   await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
   await sub.unsubscribe()
+  import('./device.js').then((m) => m.reportDevice())
 }
