@@ -48,7 +48,8 @@ const clip = (s, n) => (s || '').slice(0, n)
 // Letterboxd: del zip usamos watched (todas), ratings, reviews y diary (fecha en que la viste)
 function fromLetterboxd(files) {
   const by = new Map()
-  const key = (r) => r['Letterboxd URI'] || `${(r.Name || '').toLowerCase()}|${r.Year || ''}`
+  // Se une por título + año: la dirección (URI) del diario y de las reseñas es la de la entrada, no la de la película
+  const key = (r) => `${norm(r.Name)}|${String(r.Year || '').trim()}`
   const get = (r) => { const k = key(r); if (!by.has(k)) by.set(k, { title: r.Name, year: num(r.Year) }); return by.get(k) }
   for (const r of files.watched || []) if (r.Name) { const o = get(r); if (!o.fallback) o.fallback = normDate(r.Date) }
   for (const r of files.ratings || []) if (r.Name) { const o = get(r); o.stars = stars(r.Rating); if (!o.fallback) o.fallback = normDate(r.Date) }
@@ -62,6 +63,8 @@ export async function readLetterboxd(file) {
   if (/\.zip$/i.test(file.name) || file.type.includes('zip')) {
     const z = unzipSync(new Uint8Array(await file.arrayBuffer()))
     for (const [path, data] of Object.entries(z)) {
+      // Solo los archivos principales: las carpetas deleted/, orphaned/, likes/ y lists/ traen otras cosas con los mismos nombres
+      if (/(^|\/)(deleted|orphaned|likes|lists|watchlist)\//i.test(path) || path.startsWith('__MACOSX/')) continue
       const base = path.split('/').pop().toLowerCase()
       if (['diary.csv', 'watched.csv', 'ratings.csv', 'reviews.csv'].includes(base)) files[base.replace('.csv', '')] = parseCSV(strFromU8(data))
     }
@@ -133,13 +136,15 @@ export function prepare(list, existing, uid) {
     const k = `${nk}|${date.slice(0, 4)}`
     const it = byKey.get(k)
     if (it) {
+      if (it.user_id && !it.id) { Object.assign(it, fill(it, o)); continue } // repetido dentro del mismo archivo: se completa la fila
       if (!fixed.has(it.id) && addFix(it, fill(it, o))) continue
       dup++; continue
     }
-    byKey.set(k, { id: null })
-    rows.push({ user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
+    const row = { user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
       stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, coins: 0, imported: true, tilt: 0,
-      seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null })
+      seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null }
+    byKey.set(k, row)
+    rows.push(row)
   }
   return { rows, dup, fixes }
 }
