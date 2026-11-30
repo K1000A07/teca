@@ -128,6 +128,33 @@ export function Importar({ ctx, first }) {
     setProg(null)
     setBusy(false)
   }
+  // Tapas que faltan en lo ya importado: vuelve a buscar con la misma lógica de la importación.
+  const faltan = ctx.items.filter((i) => i.imported && !i.cover_url)
+  async function buscarTapas() {
+    if (busy || !faltan.length) return
+    setBusy(true)
+    const rows = faltan.map((i) => ({ id: i.id, kind: i.kind, title: i.title, creator: i.creator, year: i.year, pages: i.pages, cover_url: null, genre: null }))
+    let ok = 0
+    try {
+      setProg([0, rows.length])
+      await enrich(rows, (d, t) => setProg([d, t]))
+      setProg(null)
+      for (const r of rows.filter((x) => x.cover_url)) {
+        const patch = { cover_url: r.cover_url }
+        if (r.genre) patch.genre = r.genre
+        if (r.creator && !faltan.find((i) => i.id === r.id)?.creator) patch.creator = r.creator
+        if (r.year) patch.year = r.year
+        if (r.pages) patch.pages = r.pages
+        const { error } = await sb.from('items').update(patch).eq('id', r.id)
+        if (!error) { ok++; ctx.setItems((xs) => xs.map((x) => (x.id === r.id ? { ...x, ...patch } : x))) }
+      }
+      ctx.say(`Encontramos ${ok} tapas de ${rows.length}`)
+    } catch (e) {
+      ctx.say(e.message || 'No se pudieron buscar las tapas')
+    }
+    setProg(null)
+    setBusy(false)
+  }
   const pick = (read) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f)) }
 
   return (
@@ -155,6 +182,15 @@ export function Importar({ ctx, first }) {
           <input ref={gr} type="file" accept=".csv,text/csv" hidden onChange={pick(readGoodreads)} />
           <button style={{ ...drop, marginTop: 8, padding: '14px 12px' }} disabled={busy} onClick={() => gr.current.click()}>Elegí el .csv que bajaste de Goodreads</button>
         </div>
+
+        {faltan.length > 0 && (
+          <div style={card(false)}>
+            <div className="light" style={{ letterSpacing: '.18em' }}>Tapas</div>
+            <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>{faltan.length} {faltan.length === 1 ? 'título sin tapa' : 'títulos sin tapa'}</div>
+            <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Las buscamos de nuevo en TMDB, Google Books y Open Library, con el título original y el año.</p>
+            <button className="btn" style={{ marginTop: 10, padding: 11, fontSize: 16 }} disabled={busy} onClick={buscarTapas}>{busy ? 'Buscando…' : 'Buscar tapas'}</button>
+          </div>
+        )}
 
         <p style={{ margin: '16px 0 28px', textAlign: 'center', fontWeight: 300, fontSize: 12, color: 'var(--gris)', lineHeight: 1.6 }}>{IMPORT_COINS} tecoins, una sola vez por cuenta ·<br /><button className="linkbtn" style={{ fontSize: 12, color: 'var(--ink)' }} onClick={() => setTuto(true)}>Ver tutorial</button></p>
       </div>
