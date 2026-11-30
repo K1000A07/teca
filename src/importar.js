@@ -50,11 +50,11 @@ function fromLetterboxd(files) {
   const by = new Map()
   const key = (r) => r['Letterboxd URI'] || `${(r.Name || '').toLowerCase()}|${r.Year || ''}`
   const get = (r) => { const k = key(r); if (!by.has(k)) by.set(k, { title: r.Name, year: num(r.Year) }); return by.get(k) }
-  for (const r of files.watched || []) if (r.Name) get(r)
-  for (const r of files.ratings || []) if (r.Name) get(r).stars = stars(r.Rating)
+  for (const r of files.watched || []) if (r.Name) { const o = get(r); if (!o.fallback) o.fallback = normDate(r.Date) }
+  for (const r of files.ratings || []) if (r.Name) { const o = get(r); o.stars = stars(r.Rating); if (!o.fallback) o.fallback = normDate(r.Date) }
   for (const r of files.reviews || []) if (r.Name) { const o = get(r); if (r.Review) o.review = clip(r.Review, 2000); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']); if (d) o.date = d }
   for (const r of files.diary || []) if (r.Name) { const o = get(r); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']) || normDate(r.Date); if (d && (!o.date || d > o.date)) o.date = d }
-  return [...by.values()].filter((o) => o.title).map((o) => ({ kind: 'movie', title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || null, cover_url: null, pages: null }))
+  return [...by.values()].filter((o) => o.title).map((o) => ({ kind: 'movie', title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || o.fallback || null, cover_url: null, pages: null }))
 }
 
 export async function readLetterboxd(file) {
@@ -110,18 +110,22 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 export function prepare(list, existing, uid) {
   const cur = THIS_YEAR()
   const seen = new Set(existing.map((i) => `${i.kind}|${norm(i.title)}|${String(i.finished_at || '').slice(0, 4)}`))
-  const rows = []
+  // Lo que se importó antes sin fecha: si ahora llega con fecha, se le pone la fecha en vez de duplicarlo
+  const undated = new Map(existing.filter((i) => i.sin_fecha).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
+  const rows = [], fixes = []
   let dup = 0
   for (const o of list) {
+    const nk = `${o.kind}|${norm(o.title)}`
+    if (o.date && undated.has(nk)) { fixes.push({ id: undated.get(nk).id, finished_at: o.date }); undated.delete(nk); continue }
     const date = o.date || `${cur}-01-01`
-    const k = `${o.kind}|${norm(o.title)}|${date.slice(0, 4)}`
+    const k = `${nk}|${date.slice(0, 4)}`
     if (seen.has(k)) { dup++; continue }
     seen.add(k)
     rows.push({ user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
       stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, coins: 0, imported: true, tilt: 0,
       seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null })
   }
-  return { rows, dup }
+  return { rows, dup, fixes }
 }
 
 // Busca tapa (y datos que falten) de cada título nuevo en los mismos buscadores que usa "Sumar un título".

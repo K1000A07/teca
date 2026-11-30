@@ -56,8 +56,9 @@ function Result({ r, onClose }) {
     <Sheet onClose={onClose}>
       <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: 0 }}>¡Listo!</h2>
       <p className="body" style={{ margin: '12px 0 0', lineHeight: 1.45 }}>
-        {r.n === 0 ? 'No había títulos nuevos para cargar.' : <>Cargamos <b>{r.n}</b> {r.n === 1 ? 'título' : 'títulos'}.</>}
+        {r.n === 0 && !r.fixed ? 'No había títulos nuevos para cargar.' : r.n === 0 ? null : <>Cargamos <b>{r.n}</b> {r.n === 1 ? 'título' : 'títulos'}.</>}
         {r.dup > 0 && <> Ignoramos <b>{r.dup}</b> que ya tenías.</>}
+        {r.fixed > 0 && <> Les pusimos fecha a <b>{r.fixed}</b> que ya estaban.</>}
       </p>
       <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>{r.coins ? <b>+{r.coins} tecoins.</b> : 'Los tecoins de la importación ya los recibiste.'}</p>
       <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, color: 'var(--gris)' }}>Revisá cada título: algunas reseñas o datos pueden no haber pasado.</p>
@@ -98,7 +99,7 @@ export function Importar({ ctx, first }) {
     setBusy(true)
     try {
       const list = await read()
-      const { rows, dup } = prepare(list, ctx.items, ctx.uid)
+      const { rows, dup, fixes } = prepare(list, ctx.items, ctx.uid)
       if (rows.length) { setProg([0, rows.length]); await enrich(rows, (d, t) => setProg([d, t])); setProg(null) }
       let saved = []
       for (let i = 0; i < rows.length; i += 100) {
@@ -107,13 +108,20 @@ export function Importar({ ctx, first }) {
         saved = saved.concat(data)
       }
       if (saved.length) ctx.setItems((xs) => [...xs, ...saved])
+      let fixed = 0
+      for (let i = 0; i < fixes.length; i += 10) {
+        await Promise.all(fixes.slice(i, i + 10).map(async (f) => {
+          const { error } = await sb.from('items').update({ finished_at: f.finished_at, sin_fecha: false }).eq('id', f.id)
+          if (!error) { fixed++; ctx.setItems((xs) => xs.map((x) => (x.id === f.id ? { ...x, finished_at: f.finished_at, sin_fecha: false } : x))) }
+        }))
+      }
       let coins = 0
       if (saved.length) {
         const { data } = await sb.rpc('reclamar_importar')
         coins = data || 0
         if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true }))
       }
-      setRes({ n: saved.length, dup, coins, kind: list[0]?.kind })
+      setRes({ n: saved.length, dup, fixed, coins, kind: list[0]?.kind })
     } catch (e) {
       ctx.say(e.message || 'No se pudo importar')
     }
