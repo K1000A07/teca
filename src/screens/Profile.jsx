@@ -117,6 +117,16 @@ async function borrarCuenta_(ctx) {
 
 export function Settings({ ctx }) {
   const borrarCuenta = () => borrarCuenta_(ctx)
+  // Al abrir la fila se apaga el punto lima (queda en tour_seen)
+  function abrirImportar() {
+    const seen = ctx.profile.tour_seen || []
+    if (!seen.includes('importar_fila')) {
+      const nuevo = [...seen, 'importar_fila']
+      ctx.setProfile((p) => ({ ...p, tour_seen: nuevo }))
+      sb.from('profiles').update({ tour_seen: nuevo }).eq('id', ctx.uid).then(() => {})
+    }
+    ctx.go('importar', { first: true })
+  }
   const [push, setPush] = useState(null)
   useEffect(() => { pushStatus().then(setPush) }, [])
   async function togglePush() {
@@ -140,7 +150,7 @@ export function Settings({ ctx }) {
         <Group t="Cuenta"><Row t="Mail" v={ctx.session.user.email} /><Row t="Usuario" v={'@' + ctx.profile.username} onClick={() => ctx.go('editprofile')} /><Row t="Edad y lugar" onClick={() => ctx.go('about')} /><Row t="Borrar mi cuenta" onClick={borrarCuenta} /></Group>
         <Group t="Privacidad"><Row t="Quién ve qué" v={ctx.profile.teca_public ? 'Todos' : 'Amigos'} onClick={() => ctx.go('privacy')} /><Row t="Política de privacidad" onClick={() => ctx.go('policy')} /><Row t="Términos y condiciones" onClick={() => ctx.go('terms')} /></Group>
         <Group t="Tu teca"><Row t="La que se ve primero" v={TECAS[Math.max(0, curT)][1]} onClick={cycleTeca} /></Group>
-        <Group t="Datos"><button onClick={() => ctx.go('importar', { first: true })} className="between" style={{ width: '100%', border: 0, background: 'none', padding: '13px 0', borderBottom: '1px solid var(--line)', textAlign: 'left' }}><span><span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em' }}>Importar lo que ya viste</span><br /><span style={{ fontWeight: 300, fontSize: 12.5, color: 'var(--gris)' }}>Goodreads o Letterboxd · 150 tecoins</span></span><span style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }} /><span style={{ fontWeight: 300, fontSize: 14, color: 'var(--gris)' }}>›</span></span></button></Group>
+        <Group t="Datos"><button onClick={abrirImportar} className="between" style={{ width: '100%', border: 0, background: 'none', padding: '13px 0', borderBottom: '1px solid var(--line)', textAlign: 'left' }}><span><span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em' }}>Importar títulos</span><br /><span style={{ fontWeight: 300, fontSize: 12.5, color: 'var(--gris)' }}>Goodreads o Letterboxd · 150 tecoins</span></span><span style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>{!(ctx.profile.tour_seen || []).includes('importar_fila') && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }} />}<span style={{ fontWeight: 300, fontSize: 14, color: 'var(--gris)' }}>›</span></span></button></Group>
         <Group t="La app"><Row t="Notificaciones en el celu" toggle={push === 'on'} onClick={togglePush} /><Row t="Instalar en tu celu" onClick={() => ctx.go('install')} /><Row t="Escribinos" onClick={() => ctx.go('contacto')} /><Row t="Ver el tutorial de nuevo" onClick={ctx.startTour} /><Row t="Cómo se suman tecoins" onClick={() => ctx.go('tecoins')} /></Group>
         {ctx.profile.is_admin && <Group t="Solo para vos"><Row t="Links de regalo" v="tecoins" onClick={() => ctx.go('gifts')} /></Group>}
         <div style={{ marginTop: 22 }}><button className="btn white" onClick={() => sb.auth.signOut()}>Cerrar sesión</button></div>

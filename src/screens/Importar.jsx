@@ -124,7 +124,7 @@ export function Importar({ ctx, first }) {
 
   return (
     <div>
-      <Back title="Importar" onBack={ctx.back} />
+      <Back title="Importar títulos" onBack={ctx.back} />
       <div className="pad">
         <p className="body" style={{ margin: '4px 0 0', lineHeight: 1.35 }}>Subí lo que ya viste y sumá {IMPORT_COINS} tecoins.</p>
 
