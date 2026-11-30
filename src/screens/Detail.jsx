@@ -97,13 +97,14 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
   }
   const toggleSave = () => saveIt(ctx, it)
 
-  const meta = [current.kind === 'book' ? (current.format === 'ebook' ? 'ebook' : 'en papel') : current.seen_where === 'cine' ? 'en el cine' : current.platform ? `en ${current.platform}` : 'en casa', current.sin_fecha ? null : fmtDate(current.finished_at)].filter(Boolean)
+  // Lo importado no sabe dónde ni en qué formato se vio o leyó: no se inventa
+  const meta = current.imported ? [current.sin_fecha ? null : fmtDate(current.finished_at)].filter(Boolean) : [current.kind === 'book' ? (current.format === 'ebook' ? 'ebook' : 'en papel') : current.seen_where === 'cine' ? 'en el cine' : current.platform ? `en ${current.platform}` : 'en casa', current.sin_fecha ? null : fmtDate(current.finished_at)].filter(Boolean)
   return (
     <div ref={top}>
       <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 18px' }}><div style={{ transform: 'rotate(-3deg)' }}><Cover it={current} w={108} /></div></div>
       <h2 className="h" style={{ fontSize: 32 }}>{current.title}</h2>
       <div className="between" style={{ marginTop: 8 }}><span className="light">{[current.creator, current.year].filter(Boolean).join(' · ')}</span><Stars n={current.stars || 0} s={17} /></div>
-      <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 6 }}>{genreLabels(current.genre).map((g) => <span key={g} className="chip">{g}</span>)}<span className="chip">{meta.join(' · ')}</span></div>
+      <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 6 }}>{genreLabels(current.genre).map((g) => <span key={g} className="chip">{g}</span>)}{meta.length > 0 && <span className="chip">{meta.join(' · ')}</span>}</div>
       {current.review && (
         <div className="card" style={{ marginTop: 14 }}>
           <button className="row" disabled={mine || !owner} onClick={() => { onClose(); ctx.go('friend', { person: owner }) }} style={{ gap: 8, border: 0, background: 'none', padding: 0, color: 'inherit', cursor: mine ? 'default' : 'pointer' }}><Avatar p={owner} s={22} /><span className="light">{mine ? 'Tu reseña' : `La reseña de ${owner?.name || ''}`}</span></button>

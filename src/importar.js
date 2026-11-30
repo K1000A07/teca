@@ -112,6 +112,8 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 // Arma las filas a guardar y descarta duplicados (mismo título y mismo año de visto/leído, contra lo que ya está y dentro del archivo)
 export function prepare(list, existing, uid) {
   const cur = THIS_YEAR()
+  const d0 = new Date()
+  const hoy = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}` // sin fecha: el día en que se cargó
   const byKey = new Map(existing.map((i) => [`${i.kind}|${norm(i.title)}|${String(i.finished_at || '').slice(0, 4)}`, i]))
   // Lo que se importó antes sin fecha: si ahora llega con fecha, se le pone la fecha en vez de duplicarlo
   const undated = new Map(existing.filter((i) => i.sin_fecha).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
@@ -132,7 +134,7 @@ export function prepare(list, existing, uid) {
       const patch = fill(u, o, o.date ? { finished_at: o.date, sin_fecha: false } : {})
       if (addFix(u, patch)) { undated.delete(nk); continue }
     }
-    const date = o.date || `${cur}-01-01`
+    const date = o.date || hoy
     const k = `${nk}|${date.slice(0, 4)}`
     const it = byKey.get(k)
     if (it) {
@@ -142,7 +144,7 @@ export function prepare(list, existing, uid) {
     }
     const row = { user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
       stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, coins: 0, imported: true, tilt: 0,
-      seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null }
+      seen_where: null, format: null }
     byKey.set(k, row)
     rows.push(row)
   }
