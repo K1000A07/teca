@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Back, Sheet } from '../ui.jsx'
-import { IMPORT_COINS, THIS_YEAR, prepare, readGoodreads, readGoodreadsProfile, readLetterboxd } from '../importar.js'
+import { IMPORT_COINS, THIS_YEAR, enrich, prepare, readGoodreads, readGoodreadsProfile, readLetterboxd } from '../importar.js'
 
 // "Importar lo que ya viste": Letterboxd (.zip/.csv) y Goodreads (link de perfil o .csv).
 // El tutorial se muestra la primera vez que se toca la fila de Ajustes (importar1 en tour_seen).
@@ -55,6 +55,7 @@ export function Importar({ ctx, first }) {
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState(null)
   const [link, setLink] = useState('')
+  const [prog, setProg] = useState(null)
   const lb = useRef(), gr = useRef()
 
   function closeTuto() {
@@ -72,6 +73,7 @@ export function Importar({ ctx, first }) {
     try {
       const list = await read()
       const { rows, dup } = prepare(list, ctx.items, ctx.uid)
+      if (rows.length) { setProg([0, rows.length]); await enrich(rows, (d, t) => setProg([d, t])); setProg(null) }
       let saved = []
       for (let i = 0; i < rows.length; i += 100) {
         const { data, error } = await sb.from('items').insert(rows.slice(i, i + 100)).select()
@@ -89,6 +91,7 @@ export function Importar({ ctx, first }) {
     } catch (e) {
       ctx.say(e.message || 'No se pudo importar')
     }
+    setProg(null)
     setBusy(false)
   }
   const pick = (read) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f)) }
@@ -103,7 +106,7 @@ export function Importar({ ctx, first }) {
           <div className="between"><div className="light" style={{ letterSpacing: '.18em' }}>Letterboxd</div></div>
           <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Subir archivo</div>
           <input ref={lb} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={pick(readLetterboxd)} />
-          <button style={{ ...drop, marginTop: 12 }} disabled={busy} onClick={() => lb.current.click()}>{busy ? 'Importando…' : 'Elegí el .zip o el .csv que bajaste de Letterboxd'}</button>
+          <button style={{ ...drop, marginTop: 12 }} disabled={busy} onClick={() => lb.current.click()}>{busy ? (prog ? `Buscando tapas… ${prog[0]} de ${prog[1]}` : 'Importando…') : 'Elegí el .zip o el .csv que bajaste de Letterboxd'}</button>
           <p style={{ margin: '10px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Trae todas tus películas, de todos los años.</p>
         </div>
 
@@ -112,7 +115,7 @@ export function Importar({ ctx, first }) {
           <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Conectar con tu perfil</div>
           <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Pegá el link de tu perfil" inputMode="url" autoCapitalize="none" autoCorrect="off"
             style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', border: '1px solid #cfcbc2', borderRadius: 12, padding: '11px 12px', fontSize: 14, fontFamily: 'inherit', background: '#fff' }} />
-          <button className="btn" style={{ marginTop: 10, padding: 11, fontSize: 16 }} disabled={busy || !link.trim()} onClick={() => run(() => readGoodreadsProfile(link))}>{busy ? 'Importando…' : 'Conectar'}</button>
+          <button className="btn" style={{ marginTop: 10, padding: 11, fontSize: 16 }} disabled={busy || !link.trim()} onClick={() => run(() => readGoodreadsProfile(link))}>{busy ? (prog ? `Buscando tapas… ${prog[0]} de ${prog[1]}` : 'Importando…') : 'Conectar'}</button>
           <p style={{ margin: '10px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Trae hasta 100 libros leídos. ¿Tenés más? Subí el archivo de la web de Goodreads.</p>
           <div className="light" style={{ marginTop: 14, letterSpacing: '.18em' }}>O subir el archivo</div>
           <input ref={gr} type="file" accept=".csv,text/csv" hidden onChange={pick(readGoodreads)} />

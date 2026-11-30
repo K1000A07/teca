@@ -1,4 +1,5 @@
 import { unzipSync, strFromU8 } from 'fflate'
+import { searchTitles } from './lib.js'
 
 // Lectura de lo que se importa desde Letterboxd (.zip o .csv) y Goodreads (.csv o link de perfil).
 // Año de cada título = año de la fecha en que se vio / leyó. Sin fecha: año en curso.
@@ -117,8 +118,36 @@ export function prepare(list, existing, uid) {
     if (seen.has(k)) { dup++; continue }
     seen.add(k)
     rows.push({ user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
-      stars: o.stars || null, review: o.review || null, finished_at: date, coins: 0, imported: true, tilt: 0,
+      stars: o.stars || null, review: o.review || null, genre: null, finished_at: date, coins: 0, imported: true, tilt: 0,
       seen_where: o.kind === 'movie' ? 'casa' : null, format: o.kind === 'book' ? 'papel' : null })
   }
   return { rows, dup }
+}
+
+// Busca tapa (y datos que falten) de cada título nuevo en los mismos buscadores que usa "Sumar un título".
+// Solo se acepta un resultado cuyo título coincide; si no aparece, el título entra igual (con tapa generada).
+export async function enrich(rows, onProgress, conc = 6) {
+  let done = 0, next = 0
+  const todo = rows.filter((r) => !r.cover_url)
+  async function worker() {
+    while (next < todo.length) {
+      const r = todo[next++]
+      try {
+        const found = await Promise.race([searchTitles(r.kind, r.title, r.kind === 'book' ? r.creator : ''), new Promise((res) => setTimeout(() => res([]), 12000))])
+        const n = norm(r.title)
+        const ok = found.filter((f) => f.cover_url && norm(f.title) === n)
+        const m = (r.kind === 'movie' && r.year ? ok.find((f) => f.year && Math.abs(f.year - r.year) <= 1) : null) || (r.kind === 'movie' && r.year ? null : ok[0])
+        if (m) {
+          r.cover_url = m.cover_url
+          if (!r.creator && m.creator) r.creator = clip(m.creator, 200)
+          if (!r.year && m.year) r.year = m.year
+          if (!r.pages && r.kind === 'book' && m.pages) r.pages = m.pages
+          if (m.genres?.length) r.genre = m.genres.join(',')
+        }
+      } catch {}
+      onProgress?.(++done, todo.length)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(conc, todo.length) }, worker))
+  return rows
 }
