@@ -56,7 +56,7 @@ export function Home({ ctx }) {
   const [yr, setYr] = useState(cur)
   const [yOpen, setYOpen] = useState(false)
   const yOf = (i) => Number(String(i.finished_at || i.created_at || '').slice(0, 4)) || cur
-  const inYear = (i) => (yr === 'antes' ? yOf(i) < cur - 3 : yOf(i) === yr)
+  const inYear = (i) => yOf(i) === yr
   const yItems = yr === cur ? ctx.items.filter((i) => yOf(i) >= cur) : ctx.items.filter(inYear)
   const mine = yItems.filter((i) => i.kind === kind)
   const b = useBrowse(yItems, kind)
@@ -66,9 +66,9 @@ export function Home({ ctx }) {
   useEffect(() => { if (editing) { setYr(cur); setYOpen(false); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
   const allEntries = buildEntries(yItems, yr === cur ? ctx.decos : [], kind)
   const entries = b.active && !editing ? allEntries.filter((e) => e.type === 'item' && b.match(e.ref)) : allEntries
-  const year = yr === 'antes' ? `antes de ${cur - 3}` : yr
+  const year = yr
   const kindYears = ctx.items.filter((i) => i.kind === kind).map(yOf)
-  const yearOpts = [cur, cur - 1, cur - 2, cur - 3, 'antes'].filter((y) => (y === 'antes' ? kindYears.some((v) => v < cur - 3) : kindYears.includes(y)))
+  const yearOpts = [...new Set(kindYears)].sort((a, b) => b - a)
   const showYearBtn = yearOpts.length > 1 || (yearOpts.length === 1 && yearOpts[0] !== yr)
   const rated = mine.filter((i) => i.stars)
   const avg = rated.length ? (rated.reduce((a, i) => a + Number(i.stars), 0) / rated.length).toFixed(1).replace('.', ',') : null
@@ -125,7 +125,7 @@ export function Home({ ctx }) {
             <div role="listbox" style={{ position: 'absolute', left: 0, top: 30, zIndex: 2, width: 230, background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 18, padding: '6px 0', boxShadow: '0 10px 24px rgba(20,18,16,.12)' }}>
               {yearOpts.map((y) => (
                 <button key={y} role="option" aria-selected={yr === y} onClick={() => { setYr(y); setYOpen(false); setSel(null) }} className="between" style={{ width: '100%', border: 0, padding: '10px 16px', fontSize: 17, fontWeight: 800, background: yr === y ? 'var(--cell)' : 'none', textAlign: 'left' }}>
-                  <span>{y === 'antes' ? 'Antes' : y}</span>
+                  <span>{y}</span>
                   {y === cur ? <span style={{ fontSize: 12, fontWeight: 300, color: 'var(--gris)' }}>suma al ranking</span> : yr === y ? <span style={{ fontSize: 14 }}>✓</span> : null}
                 </button>
               ))}
