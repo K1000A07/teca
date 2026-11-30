@@ -40,6 +40,7 @@ Claves: la publishable key de Supabase y la clave pública VAPID están en el c�
 - Cambios de base de datos: un SQL nuevo en `supabase/NN_nombre.sql` (idempotente: `if not exists`, `drop ... if exists`) y sumarlo a `ACTUALIZAR.sql`. Cami lo pega en el SQL Editor de Supabase. Avisarle siempre qué correr.
 - Probar antes de subir: `npm run build`, `npx vite preview` y Playwright con Supabase simulado (interceptar `*.supabase.co` y poner la sesión en localStorage `sb-oeppdldydozrraebsquz-auth-token`).
 - Tarjetas que suben desde abajo (canje, detalle, regalos, etc.): siempre con `<Sheet>` de `src/ui.jsx`, que se cierra deslizando para abajo. No usar `confirm()` del navegador para confirmar canjes.
+- Novedades al abrir la app: usar `<NovedadVentana>` de `src/screens/Novedad.jsx` (tarjeta centrada con cinta lima "NUEVO" inclinada, imagen/logos arriba, título, texto, botón lima y "Ahora no"). Ejemplo: `src/screens/ImportVentana.jsx`. Cuándo se muestra se resuelve en `App.jsx` (clave nueva en `tour_seen`; una vez; nunca en una sesión con otro tutorial: `sessionStorage teca.tutoSesion`; no a quien ya hizo la acción).
 - Subir: commit y push a main. Vercel publica en un par de minutos.
 
 ## Estado al 20/11/2026
