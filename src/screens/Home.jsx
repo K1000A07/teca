@@ -67,6 +67,9 @@ export function Home({ ctx }) {
   const allEntries = buildEntries(yItems, yr === cur ? ctx.decos : [], kind)
   const entries = b.active && !editing ? allEntries.filter((e) => e.type === 'item' && b.match(e.ref)) : allEntries
   const year = yr === 'antes' ? `antes de ${cur - 3}` : yr
+  const kindYears = ctx.items.filter((i) => i.kind === kind).map(yOf)
+  const yearOpts = [cur, cur - 1, cur - 2, cur - 3, 'antes'].filter((y) => (y === 'antes' ? kindYears.some((v) => v < cur - 3) : kindYears.includes(y)))
+  const showYearBtn = yearOpts.length > 1 || (yearOpts.length === 1 && yearOpts[0] !== yr)
   const rated = mine.filter((i) => i.stars)
   const avg = rated.length ? (rated.reduce((a, i) => a + Number(i.stars), 0) / rated.length).toFixed(1).replace('.', ',') : null
   const swipe = useSwipe(kind, (k) => { if (cleaning) return; setSel(null); setKind(k) })
@@ -112,16 +115,15 @@ export function Home({ ctx }) {
         <div className="top"><h1 className="h" style={{ fontSize: 30 }}>Acomodando</h1></div>
       ) : <TopBar title={<Teca pre={`Mi ${KINDS[kind].teca}`} />} ctx={ctx} />}
       <div className="pad" style={{ marginTop: 2, position: 'relative', zIndex: 5 }}>
-        <span className="light">{editing ? 'Arrastrá a donde quieras' : mine.length ? `${mine.length} ${mine.length === 1 ? KINDS[kind].label : KINDS[kind].plural}${avg ? ` · ★ ${avg}` : ''} · ` : 'Todavía está vacía'}
-          {!editing && mine.length > 0 && (ctx.items.some((i) => yOf(i) < cur) ? (
+        <span className="light">{editing ? 'Arrastrá a donde quieras' : mine.length ? `${mine.length} ${mine.length === 1 ? KINDS[kind].label : KINDS[kind].plural}${avg ? ` · ★ ${avg}` : ''} · ` : kindYears.length ? `Sin ${KINDS[kind].plural} en ` : 'Todavía está vacía'}
+          {!editing && kindYears.length > 0 && (showYearBtn ? (
             <button onClick={() => setYOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={yOpen} style={{ border: 0, background: 'none', padding: 0, color: 'var(--ink)', fontStyle: 'normal', fontWeight: 800, fontSize: 'inherit', borderBottom: '1.5px solid var(--ink)', lineHeight: 1.2 }}>{year}{yOpen ? ' ▴' : ' ▾'}</button>
           ) : year)}
         </span>
-        {!editing && yr !== cur && ctx.items.some((i) => yOf(i) < cur) && <span className="light" style={{ display: 'block', marginTop: 2 }}>Año anterior · no suma al ranking</span>}
           {yOpen && (<>
             <div onClick={() => setYOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 1 }} />
             <div role="listbox" style={{ position: 'absolute', left: 0, top: 30, zIndex: 2, width: 230, background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 18, padding: '6px 0', boxShadow: '0 10px 24px rgba(20,18,16,.12)' }}>
-              {[cur, cur - 1, cur - 2, cur - 3, 'antes'].map((y) => (
+              {yearOpts.map((y) => (
                 <button key={y} role="option" aria-selected={yr === y} onClick={() => { setYr(y); setYOpen(false); setSel(null) }} className="between" style={{ width: '100%', border: 0, padding: '10px 16px', fontSize: 17, fontWeight: 800, background: yr === y ? 'var(--cell)' : 'none', textAlign: 'left' }}>
                   <span>{y === 'antes' ? 'Antes' : y}</span>
                   {y === cur ? <span style={{ fontSize: 12, fontWeight: 300, color: 'var(--gris)' }}>suma al ranking</span> : yr === y ? <span style={{ fontSize: 14 }}>✓</span> : null}
