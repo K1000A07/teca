@@ -84,7 +84,7 @@ export function spineSize(it) {
 
 // ----- Búsqueda de títulos -----
 // Libros: Open Library (gratis, sin clave). Pelis y series: TMDB (cuando tengamos la clave).
-export async function searchTitles(kind, q, author = '') {
+export async function searchTitles(kind, q, author = '', year = null) {
   q = (q || '').trim(); author = (author || '').trim()
   if (q.length < 3 && author.length < 3) return []
   if (kind === 'book') {
@@ -105,7 +105,7 @@ export async function searchTitles(kind, q, author = '') {
     const sorted = [...es.sort((x, y) => score(y) - score(x)), ...rest.sort((x, y) => score(y) - score(x))]
     return dedupe([...mine, ...sorted]).slice(0, many ? 40 : 25)
   }
-  const r = await fetch(`/api/search?type=${kind}&q=${encodeURIComponent([q, author].filter(Boolean).join(' '))}`)
+  const r = await fetch(`/api/search?type=${kind}&q=${encodeURIComponent([q, author].filter(Boolean).join(' '))}${year ? `&year=${year}` : ''}`)
   if (!r.ok) return []
   return r.json()
 }

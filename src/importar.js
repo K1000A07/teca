@@ -166,10 +166,16 @@ export async function enrich(rows, onProgress, conc = 6) {
     while (next < todo.length) {
       const r = todo[next++]
       try {
-        const found = await Promise.race([searchTitles(r.kind, r.title, r.kind === 'book' ? r.creator : ''), new Promise((res) => setTimeout(() => res([]), 12000))])
+        const lim = () => new Promise((res) => setTimeout(() => res([]), 12000))
         const n = norm(r.title)
-        const ok = found.filter((f) => f.cover_url && norm(f.title) === n)
-        const m = (r.kind === 'movie' && r.year ? ok.find((f) => f.year && Math.abs(f.year - r.year) <= 1) : null) || (r.kind === 'movie' && r.year ? null : ok[0])
+        const byName = (f) => norm(f.title) === n || norm(f.original_title) === n
+        let found = await Promise.race([searchTitles(r.kind, r.title, r.kind === 'book' ? r.creator : ''), lim()])
+        let m = found.find((f) => f.cover_url && byName(f) && (r.kind !== 'movie' || !r.year || (f.year && Math.abs(f.year - r.year) <= 1)))
+        if (!m && r.kind === 'movie' && r.year) {
+          // Título en otro idioma (ej. el original): se busca con el año y se acepta el resultado de ese año.
+          found = await Promise.race([searchTitles(r.kind, r.title, '', r.year), lim()])
+          m = found.find((f) => f.cover_url && (byName(f) || f.year === r.year))
+        }
         if (m) {
           r.cover_url = m.cover_url
           if (!r.creator && m.creator) r.creator = clip(m.creator, 200)

@@ -1,12 +1,13 @@
 // Búsqueda de pelis y series del lado del servidor (Vercel).
 // Si hay TMDB_KEY configurada usa TMDB; si no, usa el catálogo público de iTunes (Argentina).
 export default async function handler(req, res) {
-  const { type = 'movie', q = '' } = req.query
+  const { type = 'movie', q = '', year = '' } = req.query
   const term = String(q).trim()
+  const yr = parseInt(year) || null
   res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
   if (term.length < 2) return res.status(200).json([])
   try {
-    const out = process.env.TMDB_KEY ? await tmdb(type, term) : await itunes(type, term)
+    const out = process.env.TMDB_KEY ? await tmdb(type, term, yr) : await itunes(type, term)
     res.status(200).json(out.slice(0, 7))
   } catch (e) {
     res.status(200).json([])
@@ -47,10 +48,11 @@ async function itunes(type, term) {
   return [...shows.values()].map(({ _first, ...s }) => s)
 }
 
-async function tmdb(type, term) {
+async function tmdb(type, term, year = null) {
   const key = process.env.TMDB_KEY
   const kind = type === 'movie' ? 'movie' : 'tv'
-  const j = await (await fetch(`https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(term)}&language=es-AR&api_key=${key}`)).json()
+  const yParam = year ? (kind === 'movie' ? `&year=${year}` : `&first_air_date_year=${year}`) : ''
+  const j = await (await fetch(`https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(term)}&language=es-AR${yParam}&api_key=${key}`)).json()
   const top = (j.results || []).slice(0, 7)
   const playing = kind === 'movie' ? await nowPlaying(key) : new Set()
   return Promise.all(top.map(async (d) => {
@@ -59,6 +61,7 @@ async function tmdb(type, term) {
     return {
       tmdb_id: d.id,
       title: d.title || d.name,
+      original_title: d.original_title || d.original_name || null,
       creator: director || '',
       year: parseInt((d.release_date || d.first_air_date || '').slice(0, 4)) || null,
       seasons: kind === 'tv' ? det.number_of_seasons || null : null,
