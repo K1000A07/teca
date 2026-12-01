@@ -1202,3 +1202,9 @@ alter table public.items add constraint items_vistas_check check (vistas between
 -- Cada deco guarda el año de la teca donde se colocó (null = año en curso). Idempotente.
 alter table public.user_decos add column if not exists year int;
 grant update (year) on public.user_decos to authenticated;
+
+-- ---- 38: novedades vistas ----
+-- Punto de Novedades según lo visto (profiles.novedades_vistas). Idempotente.
+alter table public.profiles add column if not exists novedades_vistas timestamptz;
+grant update (novedades_vistas) on public.profiles to authenticated;
+update public.profiles set novedades_vistas = now() where novedades_vistas is null;

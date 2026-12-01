@@ -17,7 +17,7 @@ export function TopBar({ title, ctx, coins = true }) {
       <h1 className="h" style={{ fontSize: 34 }}>{title}</h1>
       <div className="row" style={{ gap: 8 }}>
         {coins && <span data-tour="coins" style={{ display: 'inline-flex', borderRadius: 99 }}><CoinPill n={ctx.coins} onClick={() => ctx.go('tecoins')} /></span>}
-        <button className="iconbtn" aria-label="Novedades" onClick={() => { localStorage.setItem('teca.seen', Date.now()); ctx.go('news') }}><Icon n="bell" s={19} />{ctx.hasNews && <span className="dot" />}</button>
+        <button className="iconbtn" aria-label="Novedades" onClick={() => ctx.go('news')}><Icon n="bell" s={19} />{ctx.hasNews && <span className="dot" />}</button>
       </div>
     </div>
   )

@@ -218,8 +218,10 @@ export default function App() {
   const coins = useMemo(() => items.reduce((a, i) => a + (i.coins || 0), 0) + (profile?.bonus_coins || 0) - decos.reduce((a, d) => a + (d.price || 0), 0) - spent, [items, profile?.bonus_coins, decos, spent])
   const friends = useMemo(() => friendships.filter((f) => f.status === 'accepted').map((f) => people[f.requester === uid ? f.addressee : f.requester]).filter(Boolean), [friendships, people, uid])
   const incoming = useMemo(() => friendships.filter((f) => f.status === 'pending' && f.addressee === uid), [friendships, uid])
-  const lastSeen = Number(localStorage.getItem('teca.seen') || 0)
-  const hasNews = incoming.length > 0 || feed.some((i) => new Date(i.created_at).getTime() > lastSeen) || saveRewards.some((r) => new Date(r.created_at).getTime() > lastSeen)
+  // Punto de Novedades: algo sin ver. Lo visto lo guarda la base (profiles.novedades_vistas); cuentas sin ese dato usan el alta.
+  const lastSeen = new Date(profile?.novedades_vistas || profile?.created_at || 0).getTime()
+  const sinVer = (x) => new Date(x.created_at).getTime() > lastSeen
+  const hasNews = incoming.length > 0 || feed.some(sinVer) || saveRewards.some(sinVer) || refs.some(sinVer)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
   const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards }
