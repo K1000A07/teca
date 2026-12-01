@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { CoinPill, Icon, Teca, useWidth } from '../ui.jsx'
+import { CoinPill, Icon, Sheet, Teca, useWidth } from '../ui.jsx'
+import { confetti } from '../fx.js'
 import { Shelf, buildEntries } from '../shelf.jsx'
 import { Tray, Toolbar, useArrange } from './Arrange.jsx'
-import { isPlant } from '../decos.jsx'
+import { isPlant, DecoArt } from '../decos.jsx'
 import { BrowseBar, ListView, useBrowse } from '../browse.jsx'
 import { YearChips, countsText, inYear, yearOf } from '../years.jsx'
 import { GENRES, KINDS, KIND_ORDER, dustInfo, genreList, plantState } from '../lib.js'
@@ -81,29 +82,35 @@ export function Home({ ctx }) {
     localStorage.setItem('teca.pushask', '1'); setAskPush(false)
     try { if (await enablePush(ctx.uid)) ctx.say('¡Listo! Te vamos a avisar las novedades') } catch { ctx.say('No se pudieron activar los avisos') }
   }
-  async function startClean() {
-    if (ctx.coins < dust.cost) return ctx.say(`Limpiar cuesta ${dust.cost} tecoins y no te alcanzan`)
-    setCleaning(true)
-  }
+  const [impecable, setImpecable] = useState(false)
+  const [riego, setRiego] = useState(null)
+  const thirsty = () => ctx.decos.filter((d) => d.teca === kind && isPlant(d.kind) && plantState(d.watered_at) !== 'ok')
+  function startClean() { setCleaning(true) }
   async function cleaned() {
-    const { data, error } = await sb.rpc('clean_shelf')
+    const { error } = await sb.rpc('clean_shelf')
     setCleaning(false)
-    if (error) return ctx.say(error.message.includes('alcanzan') ? 'No te alcanzan los tecoins' : 'No se pudo limpiar')
-    ctx.setSpent((x) => x + (data || 0))
+    if (error) return ctx.say('No se pudo limpiar')
     ctx.setProfile((p) => ({ ...p, last_visit: new Date().toISOString() }))
-    ctx.say('¡Quedó impecable! ✨')
+    setImpecable(true)
+    const t = thirsty()
+    if (t.length) setRiego(t[0].id)
   }
-  async function water(d) {
-    const st = plantState(d.watered_at)
-    if (st === 'ok') return ctx.say('Tu plantita está divina 🌿')
-    if (ctx.coins < 10) return ctx.say('Regarla cuesta 10 tecoins y no te alcanzan')
-    if (!confirm(`Tu plantita está ${st === 'dry' ? 'seca' : 'marchita'}. ¿La regás por 10 tecoins?`)) return
+  function water(d) {
+    if (plantState(d.watered_at) === 'ok') return ctx.say('Tu plantita está divina 🌿')
+    setRiego(d.id)
+  }
+  async function regar(d) {
+    if (ctx.coins < 10) { setRiego(null); return ctx.say('Regarla cuesta 10 tecoins y no te alcanzan') }
     const { error } = await sb.rpc('water_plant', { p_id: d.id })
-    if (error) return ctx.say('No se pudo regar')
+    setRiego(null)
+    if (error) return ctx.say(error.message.includes('alcanzan') ? 'Regarla cuesta 10 tecoins y no te alcanzan' : 'No se pudo regar')
     ctx.setSpent((x) => x + 10)
     ctx.setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, watered_at: new Date().toISOString() } : x)))
+    confetti()
     ctx.say('¡Regada! 💧')
   }
+  const riegoD = riego && ctx.decos.find((d) => d.id === riego)
+  const riegoSt = riegoD ? plantState(riegoD.watered_at) : 'ok'
   return (
     <div {...(editing ? {} : swipe)} style={{ paddingBottom: editing ? 320 : 0 }}>
       {editing ? (
@@ -114,6 +121,14 @@ export function Home({ ctx }) {
       </div>
       {!editing && <YearChips years={years} yr={yr} setYr={setYr} setSel={setSel} />}
       <TecaTabs kind={kind} setKind={(k) => { setSel(null); setKind(k) }} />
+      {impecable && !editing && (
+        <div className="row" style={{ margin: '12px 20px 0', padding: '10px 12px 10px 16px', background: '#141210', borderRadius: 16, gap: 10 }}>
+          <div style={{ flex: 1, color: '#E6F04A', fontSize: 14, fontWeight: 800 }}>¡Quedó impecable! ✨</div>
+          <button aria-label="Cerrar" onClick={() => setImpecable(false)} style={{ background: 'none', border: 0, padding: 4, color: '#E6F04A', display: 'flex', cursor: 'pointer' }}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M2 2l10 10M12 2L2 12" /></svg>
+          </button>
+        </div>
+      )}
       {askPush && !editing && (
         <div className="row" style={{ margin: '12px 20px 0', padding: '10px 12px', background: 'var(--cell)', borderRadius: 16, gap: 10 }}>
           <span style={{ fontSize: 22 }}>🔔</span>
@@ -126,8 +141,21 @@ export function Home({ ctx }) {
           <span style={{ fontSize: 22 }}>{cleaning ? '🧽' : '🕸️'}</span>
           <div style={{ flex: 1, fontSize: 13.5, lineHeight: 1.3 }}>{cleaning ? <b>Deslizá el dedo sobre el estante para sacar el polvo</b> : <><b>Tu teca juntó polvo</b><br /><span style={{ fontWeight: 300 }}>Hace {dust.days} días que no pasabas.</span></>}</div>
           {cleaning ? <button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => setCleaning(false)}>cancelar</button>
-            : <button className="chip on" onClick={startClean}>limpiar · {dust.cost} <Coin s={14} ring="#E6F04A" /></button>}
+            : <button className="chip on" onClick={startClean}>limpiar</button>}
         </div>
+      )}
+      {riegoD && (
+        <Sheet onClose={() => setRiego(null)}>
+          <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 10, padding: '8px 24px 24px' }}>
+            <div style={{ width: 72, height: 88, borderRadius: 14, background: '#E3EDFB', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              <DecoArt d={riegoD} fit={56} />
+            </div>
+            <div className="h" style={{ fontSize: 22, letterSpacing: '-0.035em' }}>Tu plantita está {riegoSt === 'dry' ? 'seca' : 'marchita'}</div>
+            <div className="body" style={{ fontSize: 14 }}>Hace {Math.floor((Date.now() - new Date(riegoD.watered_at).getTime()) / 864e5)} días que no la regás.</div>
+            <button className="chip on" style={{ width: '100%', justifyContent: 'center', background: '#E6F04A', color: '#141210', padding: '14px 0', fontSize: 16, fontWeight: 800 }} onClick={() => regar(riegoD)}>Regar · 10 <Coin s={16} ring="#E6F04A" /></button>
+            <button className="linkbtn" style={{ fontWeight: 300, fontSize: 14 }} onClick={() => setRiego(null)}>Ahora no</button>
+          </div>
+        </Sheet>
       )}
       {!editing && mine.length > 0 && <BrowseBar b={b} kind={kind} tour="browse" />}
       <div style={{ height: !editing && mine.length > 0 ? 24 : 14 }} />

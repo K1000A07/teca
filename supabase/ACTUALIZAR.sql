@@ -1208,3 +1208,14 @@ grant update (year) on public.user_decos to authenticated;
 alter table public.profiles add column if not exists novedades_vistas timestamptz;
 grant update (novedades_vistas) on public.profiles to authenticated;
 update public.profiles set novedades_vistas = now() where novedades_vistas is null;
+
+-- ---- 39: limpiar gratis ----
+-- Sigue reiniciando last_visit; ya no descuenta tecoins. Devuelve 0 (costo).
+create or replace function public.clean_shelf()
+returns int language plpgsql security definer set search_path = public as $$
+begin
+  update profiles set last_visit = now() where id = auth.uid();
+  return 0;
+end;
+$$;
+grant execute on function public.clean_shelf() to authenticated;

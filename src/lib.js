@@ -172,9 +172,9 @@ export function timeAgo(ts) {
 const days = (ts) => (ts ? (Date.now() - new Date(ts).getTime()) / 864e5 : 0)
 export function dustInfo(lastVisit) {
   const d = days(lastVisit)
-  if (d >= 30) return { level: 3, cost: 15, days: Math.floor(d) }
-  if (d >= 15) return { level: 2, cost: 10, days: Math.floor(d) }
-  if (d >= 7) return { level: 1, cost: 5, days: Math.floor(d) }
-  return { level: 0, cost: 0, days: Math.floor(d) }
+  if (d >= 30) return { level: 3, days: Math.floor(d) }
+  if (d >= 15) return { level: 2, days: Math.floor(d) }
+  if (d >= 7) return { level: 1, days: Math.floor(d) }
+  return { level: 0, days: Math.floor(d) }
 }
 export const plantState = (wateredAt) => { const d = days(wateredAt); return d >= 30 ? 'dry' : d >= 14 ? 'wilted' : 'ok' }
