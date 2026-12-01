@@ -10,13 +10,16 @@ export function countsText(items = []) {
   return `${txt('book')} · ${txt('movie')} · ${txt('show')}`
 }
 
-// Chips de año, arriba de las pestañas. "Todas" por defecto. No aparecen si hay un solo año.
+// Lo que se ve de un año: la teca principal es la del año en curso (incluye lo que tenga fecha futura).
+export const inYear = (i, yr, cur) => (yr === cur ? yearOf(i, cur) >= cur : yearOf(i, cur) === yr)
+
+// Chips de año, arriba de las pestañas. El año en curso siempre está (es la teca principal).
 export function YearChips({ years, yr, setYr, setSel }) {
   if (years.length < 2) return null
   return (
     <div className="pad" style={{ display: 'flex', gap: 6, overflowX: 'auto', marginTop: 10, paddingBottom: 2 }}>
-      {['todas', ...years].map((y) => (
-        <button key={y} aria-pressed={yr === y} onClick={() => { setYr(y); setSel?.(null) }} style={{ flex: 'none', border: '1.5px solid var(--ink)', borderRadius: 99, padding: '6px 12px', fontWeight: 800, fontSize: 13, background: yr === y ? 'var(--ink)' : 'none', color: yr === y ? 'var(--lim)' : 'var(--ink)' }}>{y === 'todas' ? 'Todas' : y}</button>
+      {years.map((y) => (
+        <button key={y} aria-pressed={yr === y} onClick={() => { setYr(y); setSel?.(null) }} style={{ flex: 'none', border: '1.5px solid var(--ink)', borderRadius: 99, padding: '6px 12px', fontWeight: 800, fontSize: 13, background: yr === y ? 'var(--ink)' : 'none', color: yr === y ? 'var(--lim)' : 'var(--ink)' }}>{y}</button>
       ))}
     </div>
   )

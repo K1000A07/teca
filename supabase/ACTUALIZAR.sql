@@ -1197,3 +1197,8 @@ on conflict (id) do nothing;
 alter table public.items add column if not exists vistas int not null default 1;
 alter table public.items drop constraint if exists items_vistas_check;
 alter table public.items add constraint items_vistas_check check (vistas between 1 and 999);
+
+-- ---- 37: decos por año ----
+-- Cada deco guarda el año de la teca donde se colocó (null = año en curso). Idempotente.
+alter table public.user_decos add column if not exists year int;
+grant update (year) on public.user_decos to authenticated;

@@ -1,5 +1,5 @@
 import { BIO_ON } from '../flags.js'
-import { YearChips, countsText, yearOf } from '../years.jsx'
+import { YearChips, countsText, inYear, yearOf } from '../years.jsx'
 import { BrowseBar, ListView, useBrowse, firstTeca } from '../browse.jsx'
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
@@ -136,10 +136,10 @@ export function FriendTeca({ ctx, person: initial }) {
       sb.from('items').select('*').eq('user_id', initial.id).order('position', { ascending: true, nullsFirst: false }).order('created_at'),
     ]).then(([p, { data }]) => { setItems(data || []); setKind(firstTeca(data, p.data?.default_teca)) })
   }, [initial.id])
-  const [yr, setYr] = useState('todas')
-  const yOf = (i) => yearOf(i)
-  const years = [...new Set((items || []).map(yOf))].sort((a, b) => b - a)
-  const viewItems = items && yr !== 'todas' ? items.filter((i) => yOf(i) === yr) : (items || [])
+  const cur = new Date().getFullYear()
+  const [yr, setYr] = useState(cur)
+  const years = [...new Set([cur, ...(items || []).map((i) => yearOf(i, cur))])].sort((a, b) => b - a)
+  const viewItems = (items || []).filter((i) => inYear(i, yr, cur))
   const b = useBrowse(viewItems, kind)
   useEffect(() => { b.reset() }, [kind])
   const swipe = useSwipe(kind, setKind)
@@ -178,7 +178,7 @@ export function FriendTeca({ ctx, person: initial }) {
         {items && items.some((i) => i.kind === kind) && <BrowseBar b={b} kind={kind} />}
         <div style={{ height: 24 }} />
         {items && b.view === 'list' && <ListView items={b.shown} kind={kind} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} empty="No hay nada con esa búsqueda." />}
-        {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(viewItems, yr === 'todas' ? decos : [], kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}
+        {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(viewItems, decos.filter((d) => (d.year || cur) === yr), kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}
       </>) : (
         <div className="pad" style={{ marginTop: 24 }}>
           <div className="card" style={{ textAlign: 'center', padding: 24 }}>

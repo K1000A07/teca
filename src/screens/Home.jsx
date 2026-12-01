@@ -4,7 +4,7 @@ import { Shelf, buildEntries } from '../shelf.jsx'
 import { Tray, Toolbar, useArrange } from './Arrange.jsx'
 import { isPlant } from '../decos.jsx'
 import { BrowseBar, ListView, useBrowse } from '../browse.jsx'
-import { YearChips, countsText, yearOf } from '../years.jsx'
+import { YearChips, countsText, inYear, yearOf } from '../years.jsx'
 import { GENRES, KINDS, KIND_ORDER, dustInfo, genreList, plantState } from '../lib.js'
 import { sb } from '../supabase.js'
 import { Coin } from '../ui.jsx'
@@ -52,19 +52,20 @@ export function Home({ ctx }) {
   const kind = ctx.teca, setKind = ctx.setTeca
   const [editing, setEditing] = useState(false)
   const [sel, setSel] = useState(null)
-  const actions = useArrange(ctx)
   const cur = new Date().getFullYear()
-  const [yr, setYr] = useState('todas')
+  const [yr, setYr] = useState(cur)
+  const actions = useArrange(ctx, yr)
   const yOf = (i) => yearOf(i, cur)
-  const yItems = yr === 'todas' ? ctx.items : ctx.items.filter((i) => yOf(i) === yr)
+  const yItems = ctx.items.filter((i) => inYear(i, yr, cur))
   const mine = yItems.filter((i) => i.kind === kind)
-  const years = [...new Set(ctx.items.map(yOf))].sort((a, b) => b - a)
+  const years = [...new Set([cur, ...ctx.items.map(yOf)])].sort((a, b) => b - a)
   const b = useBrowse(yItems, kind)
-  useEffect(() => { setYr('todas') }, [ctx.items.length])
+  useEffect(() => { setYr(cur) }, [ctx.items.length])
   useEffect(() => { b.reset() }, [kind])
   useEffect(() => { if (ctx.arrangeReq) { setEditing(true); ctx.clearArrange() } }, [ctx.arrangeReq])
-  useEffect(() => { if (editing) { setYr('todas'); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
-  const allEntries = buildEntries(yItems, yr === 'todas' ? ctx.decos : [], kind)
+  useEffect(() => { if (editing) { setYr(cur); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
+  const yDecos = ctx.decos.filter((d) => (d.year || cur) === yr)
+  const allEntries = buildEntries(yItems, yDecos, kind)
   const entries = b.active && !editing ? allEntries.filter((e) => e.type === 'item' && b.match(e.ref)) : allEntries
   const swipe = useSwipe(kind, (k) => { if (cleaning) return; setSel(null); setKind(k) })
   useEffect(() => { ctx.setHideNav(editing); return () => ctx.setHideNav(false) }, [editing])

@@ -10,8 +10,9 @@ import { buzz, confetti } from '../fx.js'
 // Si falta correr un SQL en Supabase, la base no conoce las columnas nuevas
 const dbMsg = (e, fallback) => (e && (e.code === '42703' || e.code === 'PGRST204' || /column/i.test(e.message || '')) ? 'No se guardó: falta actualizar la base de datos' : fallback)
 
-export function useArrange(ctx) {
+export function useArrange(ctx, yearView = null) {
   const { uid, items, setItems, decos, setDecos, say } = ctx
+  const yearNow = () => yearView || new Date().getFullYear()
   async function reorder(eids) {
     const pos = Object.fromEntries(eids.map((e, i) => [e, (i + 1) * 10]))
     const itemUpd = items.filter((i) => pos['i:' + i.id] !== undefined && pos['i:' + i.id] !== i.position)
@@ -33,15 +34,16 @@ export function useArrange(ctx) {
   const maxPos = (kind) => Math.max(0, ...items.filter((i) => i.kind === kind).map((i) => i.position || 0), ...decos.filter((d) => d.teca === kind).map((d) => d.position || 0))
   async function place(d, kind) {
     const position = maxPos(kind) + 10
-    setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, teca: kind, position, shelf_row: null, shelf_x: null, stacked: false } : x)))
-    const { error } = await sb.from('user_decos').update({ teca: kind, position, shelf_row: null, shelf_x: null, stacked: false }).eq('id', d.id)
+    const year = yearNow()
+    setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, teca: kind, position, year, shelf_row: null, shelf_x: null, stacked: false } : x)))
+    const { error } = await sb.from('user_decos').update({ teca: kind, position, year, shelf_row: null, shelf_x: null, stacked: false }).eq('id', d.id)
     if (error) say(dbMsg(error, 'No se pudo guardar la deco'))
     else estrenar(d)
   }
   // Soltar una deco de la bandeja en un lugar del estante (row: estante, x: 0 a 1)
   async function placeAt(d, kind, row, x) {
     const position = maxPos(kind) + 10
-    const patch = { teca: kind, position, shelf_row: row, shelf_x: x, stacked: false }
+    const patch = { teca: kind, position, year: yearNow(), shelf_row: row, shelf_x: x, stacked: false }
     setDecos((xs) => xs.map((y) => (y.id === d.id ? { ...y, ...patch } : y)))
     const { error } = await sb.from('user_decos').update(patch).eq('id', d.id)
     if (error) say(dbMsg(error, 'No se pudo guardar la deco'))
