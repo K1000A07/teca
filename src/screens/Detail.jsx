@@ -85,7 +85,19 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
   const mine = it.user_id === ctx.uid
   const owner = mine ? ctx.profile : ctx.people[it.user_id]
   const current = mine ? ctx.items.find((x) => x.id === it.id) || it : it
-  const others = [...ctx.feed, ...(mine ? [] : ctx.items)].filter((x) => x.id !== it.id && x.kind === it.kind && norm(x.title) === norm(it.title))
+  // Los amigos que cargaron este mismo título se buscan por título, sin depender de los últimos títulos del feed
+  const [extra, setExtra] = useState([])
+  const friendIds = ctx.friends.map((f) => f.id).join(',')
+  useEffect(() => {
+    if (!friendIds) { setExtra([]); return }
+    let alive = true
+    const pat = (it.title || '').trim().replace(/[\\%]/g, '\\$&').replace(/[^\x20-\x7E]/g, '_')
+    sb.from('items').select('*').in('user_id', friendIds.split(',')).eq('kind', it.kind).ilike('title', pat).limit(20)
+      .then(({ data }) => { if (alive) setExtra(Array.isArray(data) ? data : []) })
+    return () => { alive = false }
+  }, [it.id, it.kind, it.title, friendIds])
+  const seen = new Set()
+  const others = [...ctx.feed, ...extra, ...(mine ? [] : ctx.items)].filter((x) => { if (seen.has(x.id)) return false; seen.add(x.id); return x.id !== it.id && x.kind === it.kind && norm(x.title) === norm(it.title) })
   const isSaved = ctx.saved.some((s) => s.id === it.id)
   const already = ctx.items.some((m) => m.kind === it.kind && norm(m.title) === norm(it.title))
 
