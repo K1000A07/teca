@@ -25,6 +25,8 @@ const P = {
   dots: <><circle cx="12" cy="5.5" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="12" cy="18.5" r="1.3" /></>,
   install: <><path d="M12 4v10M7.5 9.5 12 14l4.5-4.5" /><path d="M5 17v3h14v-3" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
+  eyeOff: <><path d="M3 3l18 18" /><path d="M10.6 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 3.9M6.4 6.9C4 8.5 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.7 0 3.2-.5 4.5-1.2" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>,
 }
 export function Icon({ n, s = 21, c = 'currentColor', w = 1.9 }) {
   return <svg aria-hidden="true" width={s} height={s} viewBox="0 0 24 24" style={{ fill: 'none', stroke: c, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round', flex: 'none' }}>{P[n]}</svg>

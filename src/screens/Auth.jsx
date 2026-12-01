@@ -48,6 +48,7 @@ export function Login({ say, initialMode = null }) {
   const [mode, setMode] = useState(initialMode) // null | 'in' | 'up' | 'sent'
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
+  const [verPass, setVerPass] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -95,7 +96,12 @@ export function Login({ say, initialMode = null }) {
         <form className="pad" style={{ marginTop: 40 }} onSubmit={submit}>
           <h2 className="h" style={{ fontSize: 26 }}>{mode === 'in' ? 'Entrá a tu teca' : 'Creá tu cuenta'}</h2>
           <label className="field"><span className="light">Mail</span><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="field"><span className="light">Contraseña</span><input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} required value={pass} onChange={(e) => setPass(e.target.value)} /></label>
+          <label className="field"><span className="light">Contraseña</span>
+            <span style={{ position: 'relative', display: 'block' }}>
+              <input className="input" type={verPass ? 'text' : 'password'} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} required value={pass} onChange={(e) => setPass(e.target.value)} style={{ paddingRight: 48 }} />
+              <button type="button" onClick={() => setVerPass((v) => !v)} aria-label={verPass ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={verPass} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', width: 38, height: 38, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)', padding: 0 }}><Icon n={verPass ? 'eyeOff' : 'eye'} s={20} /></button>
+            </span>
+          </label>
           {err && <div className="err">{err}</div>}
           <div style={{ marginTop: 20 }}><button className="btn" disabled={busy}>{busy ? 'Un segundo…' : mode === 'in' ? 'Entrar' : 'Seguir'}</button></div>
           <div className="between" style={{ marginTop: 16 }}>
