@@ -96,6 +96,15 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
     ctx.setItems((xs) => xs.filter((x) => x.id !== it.id)); onClose(); ctx.say('Borrado')
   }
   const toggleSave = () => saveIt(ctx, it)
+  // Cuántas veces la viste o leíste (solo lo tuyo)
+  const vistas = current.vistas || 1
+  async function setVistas(n) {
+    const v = Math.min(999, Math.max(1, n))
+    if (v === vistas) return
+    const { error } = await sb.from('items').update({ vistas: v }).eq('id', current.id)
+    if (error) return ctx.say('No se pudo guardar')
+    ctx.setItems((xs) => xs.map((x) => (x.id === current.id ? { ...x, vistas: v } : x)))
+  }
 
   // Lo importado no sabe dónde ni en qué formato se vio o leyó: no se inventa
   const meta = current.imported ? [current.sin_fecha ? null : fmtDate(current.finished_at)].filter(Boolean) : [current.kind === 'book' ? (current.format === 'ebook' ? 'ebook' : 'en papel') : current.seen_where === 'cine' ? 'en el cine' : current.platform ? `en ${current.platform}` : 'en casa', current.sin_fecha ? null : fmtDate(current.finished_at)].filter(Boolean)
@@ -105,6 +114,15 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
       <h2 className="h" style={{ fontSize: 32 }}>{current.title}</h2>
       <div className="between" style={{ marginTop: 8 }}><span className="light">{[current.creator, current.year].filter(Boolean).join(' · ')}</span><Stars n={current.stars || 0} s={17} /></div>
       <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 6 }}>{genreLabels(current.genre).map((g) => <span key={g} className="chip">{g}</span>)}{meta.length > 0 && <span className="chip">{meta.join(' · ')}</span>}</div>
+      {mine && (
+        <div className="row" style={{ marginTop: 14, justifyContent: 'space-between', background: 'var(--cell)', borderRadius: 99, padding: '6px 6px 6px 16px' }}>
+          <span style={{ fontSize: 14, fontWeight: 300 }}>La viste <b style={{ fontWeight: 800 }}>{vistas}</b> {vistas === 1 ? 'vez' : 'veces'}</span>
+          <span className="row" style={{ gap: 6 }}>
+            <button aria-label="Restar una vez" disabled={vistas <= 1} onClick={() => setVistas(vistas - 1)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: '#fff', fontSize: 18, lineHeight: 1, opacity: vistas <= 1 ? .35 : 1 }}>−</button>
+            <button aria-label="Sumar una vez" onClick={() => setVistas(vistas + 1)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'var(--lim)', fontSize: 18, lineHeight: 1, fontWeight: 800 }}>+</button>
+          </span>
+        </div>
+      )}
       {current.review && (
         <div className="card" style={{ marginTop: 14 }}>
           <button className="row" disabled={mine || !owner} onClick={() => { onClose(); ctx.go('friend', { person: owner }) }} style={{ gap: 8, border: 0, background: 'none', padding: 0, color: 'inherit', cursor: mine ? 'default' : 'pointer' }}><Avatar p={owner} s={22} /><span className="light">{mine ? 'Tu reseña' : `La reseña de ${owner?.name || ''}`}</span></button>

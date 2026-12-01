@@ -95,8 +95,11 @@ export function Cover({ it, w = 72 }) {
   const h = Math.round(w * 1.5)
   const [bg, fg] = paletteFor(it.title)
   const [broken, setBroken] = useState(false)
-  if (it.cover_url && !broken) return <img src={it.cover_url} alt={`Tapa de ${it.title}`} onError={() => setBroken(true)} style={{ width: w, height: h, objectFit: 'cover', borderRadius: 3, flex: 'none', boxShadow: '0 6px 14px -8px rgba(0,0,0,.45)', background: bg }} />
-  return (
+  const vistas = it.vistas > 1 ? it.vistas : 0
+  const cinta = vistas ? <div aria-hidden="true" style={{ position: 'absolute', right: -w * .3, top: w * .22, width: w * 1.05, transform: 'rotate(45deg)', background: '#E6F04A', color: '#141210', borderTop: '1px solid #141210', borderBottom: '1px solid #141210', textAlign: 'center', fontWeight: 800, fontSize: Math.max(7, w * .1), letterSpacing: '.05em', padding: `${Math.max(1, w * .025)}px 0`, lineHeight: 1.2 }}>VISTA ×{vistas}</div> : null
+  const envolver = (hijo) => <div style={{ position: 'relative', width: w, height: h, flex: 'none', borderRadius: 3, overflow: vistas ? 'hidden' : 'visible' }}>{hijo}{cinta}</div>
+  if (it.cover_url && !broken) return envolver(<img src={it.cover_url} alt={`Tapa de ${it.title}`} onError={() => setBroken(true)} style={{ width: w, height: h, display: 'block', objectFit: 'cover', borderRadius: 3, background: bg, boxShadow: '0 6px 14px -8px rgba(0,0,0,.45)' }} />)
+  return envolver(
     <div role="img" aria-label={`Tapa de ${it.title}`} style={{ width: w, height: h, flex: 'none', borderRadius: 3, background: bg, color: fg, padding: w * .1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 6px 14px -8px rgba(0,0,0,.45)', overflow: 'hidden' }}>
       <div style={{ fontWeight: 800, fontSize: Math.max(9, w * .15), lineHeight: .95, letterSpacing: '-0.03em' }}>{it.title}</div>
       <div style={{ fontWeight: 300, fontSize: Math.max(6, w * .09), textTransform: 'uppercase', letterSpacing: '.1em' }}>{it.creator}</div>

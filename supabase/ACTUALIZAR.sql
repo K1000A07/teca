@@ -1191,3 +1191,9 @@ on conflict (id) do nothing;
 -- y corré esto aparte, UNA vez, reemplazando TU_CLAVE (no la guardes en ningún archivo):
 --   insert into public.private_settings (k, v) values ('cron', 'TU_CLAVE')
 --   on conflict (k) do update set v = excluded.v;
+
+-- ---- 36: veces vistas ----
+-- Veces que viste o leíste cada título (cinta "VISTA ×N" en la tapa). Idempotente.
+alter table public.items add column if not exists vistas int not null default 1;
+alter table public.items drop constraint if exists items_vistas_check;
+alter table public.items add constraint items_vistas_check check (vistas between 1 and 999);

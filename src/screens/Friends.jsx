@@ -1,4 +1,5 @@
-import { BIO_ON, CONTEO_ON } from '../flags.js'
+import { BIO_ON } from '../flags.js'
+import { YearChips, countsText, yearOf } from '../years.jsx'
 import { BrowseBar, ListView, useBrowse, firstTeca } from '../browse.jsx'
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
@@ -125,12 +126,10 @@ export function FriendTeca({ ctx, person: initial }) {
   const [person, setPerson] = useState(initial)
   const [items, setItems] = useState(null)
   const [decos, setDecos] = useState([])
-  const [counts, setCounts] = useState(null)
   const rel = ctx.friendships.find((x) => x.requester === initial.id || x.addressee === initial.id)
   const isFriend = rel?.status === 'accepted'
   useEffect(() => {
     sb.from('profiles').select('*').eq('id', initial.id).maybeSingle().then(({ data }) => data && setPerson(data))
-    if (CONTEO_ON) sb.rpc('profile_counts', { uid: initial.id }).then(({ data }) => data && setCounts(Object.fromEntries(data.map((r) => [r.kind, Number(r.n)]))))
     sb.from('user_decos').select('*').eq('user_id', initial.id).then(({ data }) => setDecos(data || []))
     Promise.all([
       sb.from('profiles').select('*').eq('id', initial.id).maybeSingle(),
@@ -138,11 +137,11 @@ export function FriendTeca({ ctx, person: initial }) {
     ]).then(([p, { data }]) => { setItems(data || []); setKind(firstTeca(data, p.data?.default_teca)) })
   }, [initial.id])
   const [yr, setYr] = useState('todas')
-  const yOf = (i) => Number(String(i.finished_at || i.created_at || '').slice(0, 4)) || new Date().getFullYear()
-  const years = [...new Set((items || []).filter((i) => i.kind === kind).map(yOf))].sort((a, b) => b - a)
+  const yOf = (i) => yearOf(i)
+  const years = [...new Set((items || []).map(yOf))].sort((a, b) => b - a)
   const viewItems = items && yr !== 'todas' ? items.filter((i) => yOf(i) === yr) : (items || [])
   const b = useBrowse(viewItems, kind)
-  useEffect(() => { b.reset(); setYr('todas') }, [kind])
+  useEffect(() => { b.reset() }, [kind])
   const swipe = useSwipe(kind, setKind)
   const canSee = isFriend || person.teca_public
   const common = (items || []).filter((i) => ctx.items.some((m) => m.kind === i.kind && m.title.toLowerCase() === i.title.toLowerCase())).length
@@ -167,20 +166,15 @@ export function FriendTeca({ ctx, person: initial }) {
       <div className="row pad" style={{ gap: 14, paddingBottom: 6 }}>
         <Avatar p={person} s={70} />
         <div><div className="h" style={{ fontSize: 28 }}>La <span className="teca">teca</span> de {person.name}</div>
-          <div className="light" style={{ marginTop: 6 }}>@{person.username}{!counts && canSee && items ? ` · ${items.length} títulos · ${common} en común` : ''}</div></div>
+          <div className="light" style={{ marginTop: 6 }}>@{person.username}{canSee && items ? ` · ${common} en común` : ''}</div>
+          {canSee && items && <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800 }}>{countsText(viewItems)}</div>}
+        </div>
       </div>
       {BIO_ON && person.bio && <p className="pad body" style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.4 }}>{person.bio}</p>}
-      {CONTEO_ON && counts && <div className="pad row" style={{ gap: 8, marginTop: 12 }}>{['book', 'movie', 'show'].map((k) => <div key={k} style={{ flex: 1, background: 'var(--cell)', borderRadius: 14, padding: '8px 4px', textAlign: 'center' }}><div className="h" style={{ fontSize: 22 }}>{counts[k] || 0}</div><div className="light">{KINDS[k].plural}</div></div>)}</div>}
       {action && <div className="pad" style={{ marginTop: 10 }}>{action}</div>}
       {canSee ? (<>
         <TecaTabs kind={kind} setKind={setKind} />
-        {items && years.length > 1 && (
-          <div className="pad" style={{ display: 'flex', gap: 6, overflowX: 'auto', marginTop: 10 }}>
-            {['todas', ...years].map((y) => (
-              <button key={y} onClick={() => setYr(y)} aria-pressed={yr === y} style={{ flex: 'none', border: '1.5px solid var(--ink)', borderRadius: 99, padding: '6px 12px', fontWeight: 800, fontSize: 13, background: yr === y ? 'var(--ink)' : 'none', color: yr === y ? 'var(--lim)' : 'var(--ink)' }}>{y === 'todas' ? 'Todas' : y}</button>
-            ))}
-          </div>
-        )}
+        {items && <YearChips years={years} yr={yr} setYr={setYr} />}
         {items && items.some((i) => i.kind === kind) && <BrowseBar b={b} kind={kind} />}
         <div style={{ height: 24 }} />
         {items && b.view === 'list' && <ListView items={b.shown} kind={kind} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} empty="No hay nada con esa búsqueda." />}

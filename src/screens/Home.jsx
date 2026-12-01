@@ -4,6 +4,7 @@ import { Shelf, buildEntries } from '../shelf.jsx'
 import { Tray, Toolbar, useArrange } from './Arrange.jsx'
 import { isPlant } from '../decos.jsx'
 import { BrowseBar, ListView, useBrowse } from '../browse.jsx'
+import { YearChips, countsText, yearOf } from '../years.jsx'
 import { GENRES, KINDS, KIND_ORDER, dustInfo, genreList, plantState } from '../lib.js'
 import { sb } from '../supabase.js'
 import { Coin } from '../ui.jsx'
@@ -53,25 +54,18 @@ export function Home({ ctx }) {
   const [sel, setSel] = useState(null)
   const actions = useArrange(ctx)
   const cur = new Date().getFullYear()
-  const [yr, setYr] = useState(cur)
-  const [yOpen, setYOpen] = useState(false)
-  const yOf = (i) => Number(String(i.finished_at || i.created_at || '').slice(0, 4)) || cur
-  const inYear = (i) => yOf(i) === yr
-  const yItems = yr === cur ? ctx.items.filter((i) => yOf(i) >= cur) : ctx.items.filter(inYear)
+  const [yr, setYr] = useState('todas')
+  const yOf = (i) => yearOf(i, cur)
+  const yItems = yr === 'todas' ? ctx.items : ctx.items.filter((i) => yOf(i) === yr)
   const mine = yItems.filter((i) => i.kind === kind)
+  const years = [...new Set(ctx.items.map(yOf))].sort((a, b) => b - a)
   const b = useBrowse(yItems, kind)
-  useEffect(() => { setYr(cur) }, [ctx.items.length])
+  useEffect(() => { setYr('todas') }, [ctx.items.length])
   useEffect(() => { b.reset() }, [kind])
   useEffect(() => { if (ctx.arrangeReq) { setEditing(true); ctx.clearArrange() } }, [ctx.arrangeReq])
-  useEffect(() => { if (editing) { setYr(cur); setYOpen(false); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
-  const allEntries = buildEntries(yItems, yr === cur ? ctx.decos : [], kind)
+  useEffect(() => { if (editing) { setYr('todas'); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
+  const allEntries = buildEntries(yItems, yr === 'todas' ? ctx.decos : [], kind)
   const entries = b.active && !editing ? allEntries.filter((e) => e.type === 'item' && b.match(e.ref)) : allEntries
-  const year = yr
-  const kindYears = ctx.items.filter((i) => i.kind === kind).map(yOf)
-  const yearOpts = [...new Set(kindYears)].sort((a, b) => b - a)
-  const showYearBtn = yearOpts.length > 1 || (yearOpts.length === 1 && yearOpts[0] !== yr)
-  const rated = mine.filter((i) => i.stars)
-  const avg = rated.length ? (rated.reduce((a, i) => a + Number(i.stars), 0) / rated.length).toFixed(1).replace('.', ',') : null
   const swipe = useSwipe(kind, (k) => { if (cleaning) return; setSel(null); setKind(k) })
   useEffect(() => { ctx.setHideNav(editing); return () => ctx.setHideNav(false) }, [editing])
   const selIdx = entries.findIndex((e) => e.eid === sel)
@@ -115,23 +109,9 @@ export function Home({ ctx }) {
         <div className="top"><h1 className="h" style={{ fontSize: 30 }}>Acomodando</h1></div>
       ) : <TopBar title={<Teca pre={`Mi ${KINDS[kind].teca}`} />} ctx={ctx} />}
       <div className="pad" style={{ marginTop: 2, position: 'relative', zIndex: 5 }}>
-        <span className="light">{editing ? 'Arrastrá a donde quieras' : mine.length ? `${mine.length} ${mine.length === 1 ? KINDS[kind].label : KINDS[kind].plural}${avg ? ` · ★ ${avg}` : ''} · ` : kindYears.length ? `Sin ${KINDS[kind].plural} en ` : 'Todavía está vacía'}
-          {!editing && kindYears.length > 0 && (showYearBtn ? (
-            <button onClick={() => setYOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={yOpen} style={{ border: 0, background: 'none', padding: 0, color: 'var(--ink)', fontStyle: 'normal', fontWeight: 800, fontSize: 'inherit', borderBottom: '1.5px solid var(--ink)', lineHeight: 1.2 }}>{year}{yOpen ? ' ▴' : ' ▾'}</button>
-          ) : year)}
-        </span>
-          {yOpen && (<>
-            <div onClick={() => setYOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 1 }} />
-            <div role="listbox" style={{ position: 'absolute', left: 0, top: 30, zIndex: 2, width: 230, background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 18, padding: '6px 0', boxShadow: '0 10px 24px rgba(20,18,16,.12)' }}>
-              {yearOpts.map((y) => (
-                <button key={y} role="option" aria-selected={yr === y} onClick={() => { setYr(y); setYOpen(false); setSel(null) }} className="between" style={{ width: '100%', border: 0, padding: '10px 16px', fontSize: 17, fontWeight: 800, background: yr === y ? 'var(--cell)' : 'none', textAlign: 'left' }}>
-                  <span>{y}</span>
-                  {y === cur ? <span style={{ fontSize: 12, fontWeight: 300, color: 'var(--gris)' }}>suma al ranking</span> : yr === y ? <span style={{ fontSize: 14 }}>✓</span> : null}
-                </button>
-              ))}
-            </div>
-          </>)}
+        <div style={{ fontSize: 13, fontWeight: 800 }}>{editing ? 'Arrastrá a donde quieras' : ctx.items.length ? countsText(yItems) : 'Todavía está vacía'}</div>
       </div>
+      {!editing && <YearChips years={years} yr={yr} setYr={setYr} setSel={setSel} />}
       <TecaTabs kind={kind} setKind={(k) => { setSel(null); setKind(k) }} />
       {askPush && !editing && (
         <div className="row" style={{ margin: '12px 20px 0', padding: '10px 12px', background: 'var(--cell)', borderRadius: 16, gap: 10 }}>
