@@ -138,8 +138,10 @@ export function FriendTeca({ ctx, person: initial }) {
   }, [initial.id])
   const cur = new Date().getFullYear()
   const [yr, setYr] = useState(cur)
-  const years = [...new Set([cur, ...(items || []).map((i) => yearOf(i, cur))])].sort((a, b) => b - a)
-  const viewItems = (items || []).filter((i) => inYear(i, yr, cur))
+  // Años con títulos de este tipo; si el año elegido no tiene de este tipo, se muestra el más reciente que tenga
+  const years = [...new Set((items || []).filter((i) => i.kind === kind).map((i) => yearOf(i, cur)))].sort((a, b) => b - a)
+  const yrV = years.includes(yr) || !years.length ? yr : years[0]
+  const viewItems = (items || []).filter((i) => inYear(i, yrV, cur))
   const b = useBrowse(viewItems, kind)
   useEffect(() => { b.reset() }, [kind])
   const swipe = useSwipe(kind, setKind)
@@ -174,11 +176,11 @@ export function FriendTeca({ ctx, person: initial }) {
       {action && <div className="pad" style={{ marginTop: 10 }}>{action}</div>}
       {canSee ? (<>
         <TecaTabs kind={kind} setKind={setKind} />
-        {items && <YearChips years={years} yr={yr} setYr={setYr} />}
+        {items && <YearChips years={years} yr={yrV} setYr={setYr} />}
         {items && items.some((i) => i.kind === kind) && <BrowseBar b={b} kind={kind} />}
         <div style={{ height: 24 }} />
         {items && b.view === 'list' && <ListView items={b.shown} kind={kind} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} empty="No hay nada con esa búsqueda." />}
-        {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(viewItems, decos.filter((d) => (d.year || cur) === yr), kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}
+        {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(viewItems, decos.filter((d) => (d.year || cur) === yrV), kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}
       </>) : (
         <div className="pad" style={{ marginTop: 24 }}>
           <div className="card" style={{ textAlign: 'center', padding: 24 }}>

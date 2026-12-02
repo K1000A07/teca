@@ -55,17 +55,19 @@ export function Home({ ctx }) {
   const [sel, setSel] = useState(null)
   const cur = new Date().getFullYear()
   const [yr, setYr] = useState(cur)
-  const actions = useArrange(ctx, yr)
   const yOf = (i) => yearOf(i, cur)
-  const yItems = ctx.items.filter((i) => inYear(i, yr, cur))
+  // Años con títulos de este tipo (libros, pelis o series). Si el año elegido no tiene de este tipo, se muestra el más reciente que tenga.
+  const years = [...new Set(ctx.items.filter((i) => i.kind === kind).map(yOf))].sort((a, b) => b - a)
+  const yrV = years.includes(yr) || !years.length ? yr : years[0]
+  const actions = useArrange(ctx, yrV)
+  const yItems = ctx.items.filter((i) => inYear(i, yrV, cur))
   const mine = yItems.filter((i) => i.kind === kind)
-  const years = [...new Set([cur, ...ctx.items.map(yOf)])].sort((a, b) => b - a)
   const b = useBrowse(yItems, kind)
   useEffect(() => { setYr(cur) }, [ctx.items.length])
   useEffect(() => { b.reset() }, [kind])
   useEffect(() => { if (ctx.arrangeReq) { setEditing(true); ctx.clearArrange() } }, [ctx.arrangeReq])
   useEffect(() => { if (editing) { setYr(cur); b.reset(); b.setView('shelf'); b.setOpen(false) } }, [editing])
-  const yDecos = ctx.decos.filter((d) => (d.year || cur) === yr)
+  const yDecos = ctx.decos.filter((d) => (d.year || cur) === yrV)
   const allEntries = buildEntries(yItems, yDecos, kind)
   const entries = b.active && !editing ? allEntries.filter((e) => e.type === 'item' && b.match(e.ref)) : allEntries
   const swipe = useSwipe(kind, (k) => { if (cleaning) return; setSel(null); setKind(k) })
@@ -119,7 +121,7 @@ export function Home({ ctx }) {
       <div className="pad" style={{ marginTop: 2, position: 'relative', zIndex: 5 }}>
         <div style={{ fontSize: 13, fontWeight: 800 }}>{editing ? 'Arrastrá a donde quieras' : ctx.items.length ? countsText(yItems) : 'Todavía está vacía'}</div>
       </div>
-      {!editing && <YearChips years={years} yr={yr} setYr={setYr} setSel={setSel} />}
+      {!editing && <YearChips years={years} yr={yrV} setYr={setYr} setSel={setSel} />}
       <TecaTabs kind={kind} setKind={(k) => { setSel(null); setKind(k) }} />
       {impecable && !editing && (
         <div className="row" style={{ margin: '12px 20px 0', padding: '10px 12px 10px 16px', background: '#141210', borderRadius: 16, gap: 10 }}>
