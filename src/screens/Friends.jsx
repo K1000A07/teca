@@ -56,9 +56,30 @@ function AddFriend({ ctx, onClose }) {
   )
 }
 
+function FindFriend({ ctx, onClose }) {
+  const [q, setQ] = useState('')
+  const term = q.trim().replace(/^@/, '').toLowerCase()
+  const res = term ? ctx.friends.filter((p) => (p.name || '').toLowerCase().includes(term) || (p.username || '').toLowerCase().includes(term)) : []
+  return (
+    <Sheet onClose={onClose}>
+      <h2 className="h" style={{ fontSize: 28 }}>Buscar amigos</h2>
+      <div style={{ marginTop: 14 }}><input className="input" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o @usuario" autoCapitalize="none" /></div>
+      <div style={{ marginTop: 10 }}>
+        {res.map((p) => (
+          <button key={p.id} onClick={() => { onClose(); ctx.go('friend', { person: p }) }} className="row" style={{ width: '100%', padding: '10px 0', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left', color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
+            <Avatar p={p} s={40} /><div style={{ flex: 1 }}><b>{p.name}</b><div className="light" style={{ letterSpacing: '.1em' }}>@{p.username}</div></div>
+          </button>
+        ))}
+        {term && !res.length && <p className="body muted" style={{ fontSize: 14 }}>No tenés ningún amigo con ese nombre.</p>}
+      </div>
+    </Sheet>
+  )
+}
+
 export function Friends({ ctx }) {
   useImpression('conecta', ctx.uid)
   const [adding, setAdding] = useState(false)
+  const [buscando, setBuscando] = useState(false)
   const [filter, setFilter] = useState('all')
   const week = Date.now() - 7 * 864e5
   const posts = ctx.feed.filter((i) => filter === 'all' ? true : filter === 'week' ? new Date(i.created_at).getTime() > week : i.kind === filter)
@@ -71,7 +92,7 @@ export function Friends({ ctx }) {
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 className="h" style={{ fontSize: 20 }}>Amigos</h2>
           <div className="row" style={{ gap: 8 }}>
-            <button aria-label="Buscar amigos" onClick={() => setAdding(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="search" s={18} w={2} /></button>
+            <button aria-label="Buscar amigos" onClick={() => setBuscando(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="search" s={18} w={2} /></button>
             <button aria-label="Sumar amigos" onClick={() => setAdding(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" s={18} w={2} /></button>
           </div>
         </div>
@@ -93,6 +114,7 @@ export function Friends({ ctx }) {
       {!ctx.friends.length && <div className="pad" style={{ marginTop: 20 }}><div className="card" style={{ textAlign: 'center' }}><p className="body">Todavía no sumaste amigos. Buscalos por su usuario o invitalos con el link.</p><div style={{ marginTop: 12 }}><button className="btn" onClick={() => setAdding(true)}>Sumar amigos</button></div></div></div>}
       {posts.map((it) => <Post key={it.id} ctx={ctx} it={it} isNew={new Date(it.created_at).getTime() > lastSeen} />)}
       {adding && <AddFriend ctx={ctx} onClose={() => setAdding(false)} />}
+      {buscando && <FindFriend ctx={ctx} onClose={() => setBuscando(false)} />}
     </div>
   )
 }
