@@ -227,10 +227,13 @@ export function Notifications({ ctx }) {
   async function reject(f) { await sb.from('friendships').delete().eq('id', f.id); ctx.reload() }
   const recent = ctx.feed.slice(0, 15)
   const refs = ctx.refs || []
+  // Lima = todavía no lo viste (llegó después de tu última visita a Novedades)
+  const sinVer = (x) => new Date(x.created_at).getTime() > (ctx.novedadesDesde || 0)
   // Abrir Novedades deja todo visto (el punto de la campana y de Amigos se apaga)
   useEffect(() => {
     if (!ctx.uid) return
     const now = new Date().toISOString()
+    localStorage.setItem(`teca.novvistas.${ctx.uid}`, String(Date.now()))
     sb.from('profiles').update({ novedades_vistas: now }).eq('id', ctx.uid).then(({ error }) => {
       if (!error) ctx.setProfile?.((p) => (p ? { ...p, novedades_vistas: now } : p))
     })
@@ -250,12 +253,12 @@ export function Notifications({ ctx }) {
           <button className="chip lim" onClick={() => accept(f)}>aceptar</button><button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => reject(f)}>no</button>
         </div>) })}
       {refs.map((r) => { const p = ctx.people[r.new_user]; return (
-        <button key={r.new_user} className="listrow" disabled={!p} onClick={() => p && ctx.go('friend', { person: p })} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: r.rewarded ? '#fff' : 'var(--liml)', textAlign: 'left', cursor: p ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
+        <button key={r.new_user} className="listrow" disabled={!p} onClick={() => p && ctx.go('friend', { person: p })} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(r) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: p ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
           <Avatar p={p} s={42} /><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> se sumó con tu link<div className="light" style={{ marginTop: 4 }}>{r.rewarded ? `ganaste 30 tecoins · ${timeAgo(r.created_at)}` : 'cuando cargue su primer título ganás 30'}</div></div>
           {r.rewarded && <span className="row" style={{ gap: 4, fontWeight: 800 }}>+30 <Coin s={16} /></span>}
         </button>) })}
       {(ctx.saveRewards || []).map((r) => { const p = ctx.people[r.saver_id]; return (
-        <button key={'s' + r.id} className="listrow" onClick={() => openMine(r.item_id)} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: 'var(--liml)', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
+        <button key={'s' + r.id} className="listrow" onClick={() => openMine(r.item_id)} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(r) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
           <span onClick={(e) => { if (!p) return; e.stopPropagation(); ctx.go('friend', { person: p }) }} style={{ cursor: 'pointer' }}><Avatar p={p} s={42} /></span>
           <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> guardó <b style={{ fontWeight: 800 }}>{r.title}</b> de tu {KINDS[r.kind]?.teca || ''}teca<div className="light" style={{ marginTop: 4 }}>ganaste 2 tecoins · {timeAgo(r.created_at)}</div></div>
           <span className="row" style={{ gap: 4, fontWeight: 800 }}>+2 <Coin s={16} /></span>
