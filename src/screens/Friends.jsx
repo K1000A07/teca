@@ -11,8 +11,7 @@ import { Review } from './Detail.jsx'
 import { toggleSave } from '../save.js'
 import { useImpression } from '../track.js'
 
-function AddFriend({ ctx, onClose }) {
-  const [q, setQ] = useState('')
+function PeopleSearch({ ctx, q, setQ, autoFocus = false, placeholder = '@juli' }) {
   const [res, setRes] = useState([])
   useEffect(() => {
     const term = q.trim().replace(/^@/, '').toLowerCase()
@@ -30,10 +29,8 @@ function AddFriend({ ctx, onClose }) {
     ctx.say(`Le mandaste solicitud a ${p.name}`); ctx.reload()
   }
   return (
-    <Sheet onClose={onClose}>
-      <h2 className="h" style={{ fontSize: 28 }}>Sumar amigos</h2>
-      <p className="body" style={{ marginTop: 6, fontSize: 14 }}>Buscalos por su usuario o su nombre.</p>
-      <input className="input" style={{ marginTop: 14 }} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="@juli" autoCapitalize="none" />
+    <>
+      <input className="input" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} autoCapitalize="none" />
       <div style={{ marginTop: 10 }}>
         {res.map((p) => { const r = rel(p.id); return (
           <div key={p.id} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
@@ -42,6 +39,17 @@ function AddFriend({ ctx, onClose }) {
           </div>) })}
         {q.trim().length >= 2 && !res.length && <p className="body muted" style={{ fontSize: 14 }}>No encontramos a nadie con ese nombre. Pasales el link de teca para que se sumen.</p>}
       </div>
+    </>
+  )
+}
+
+function AddFriend({ ctx, onClose }) {
+  const [q, setQ] = useState('')
+  return (
+    <Sheet onClose={onClose}>
+      <h2 className="h" style={{ fontSize: 28 }}>Sumar amigos</h2>
+      <p className="body" style={{ marginTop: 6, fontSize: 14 }}>Buscalos por su usuario o su nombre.</p>
+      <div style={{ marginTop: 14 }}><PeopleSearch ctx={ctx} q={q} setQ={setQ} autoFocus /></div>
       <div style={{ marginTop: 16 }}><button className="btn white" onClick={() => { navigator.share ? navigator.share({ title: 'teca', text: 'Te invito a teca, mi biblioteca de bolsillo. Si te sumás con mi link, los dos ganamos tecoins 📚', url: `${location.origin}/r/${ctx.profile.username}` }) : (navigator.clipboard.writeText(`${location.origin}/r/${ctx.profile.username}`), ctx.say('Link copiado')) }}><Icon n="share" s={18} w={2} />Invitar con mi link · +30 <Coin s={16} /></button></div>
       <p className="body muted" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 8 }}>Cuando alguien se suma con tu link y carga su primer título, vos ganás 30 tecoins y esa persona 20.</p>
     </Sheet>
@@ -58,18 +66,15 @@ export function Friends({ ctx }) {
   useEffect(() => () => { localStorage.setItem('teca.feedseen', Date.now()) }, [])
   return (
     <div>
-      <TopBar title="Amigos" ctx={ctx} coins={false} />
-      <div className="row" style={{ gap: 20, padding: '14px 20px 4px', overflowX: 'auto' }}>
-        <button onClick={() => setAdding(true)} style={{ flex: 'none', width: 60, border: 0, background: 'none', padding: 0, textAlign: 'center' }}>
-          <div style={{ width: 60, height: 60, borderRadius: '50%', border: '1.5px dashed var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" s={22} w={2} /></div>
-          <div style={{ fontSize: 12, fontWeight: 800, marginTop: 10 }}>Sumar</div>
-        </button>
-        {ctx.friends.map((p) => (
-          <button key={p.id} onClick={() => ctx.go('friend', { person: p })} style={{ flex: 'none', width: 60, border: 0, background: 'none', padding: 0, textAlign: 'center' }}>
-            <Avatar p={p} s={60} dot={ctx.feed.some((i) => i.user_id === p.id && new Date(i.created_at).getTime() > lastSeen)} />
-            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-          </button>
-        ))}
+      <TopBar title="Conecta" ctx={ctx} coins={false} />
+      <div className="pad" style={{ paddingTop: 16 }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <h2 className="h" style={{ fontSize: 20 }}>Amigos</h2>
+          <div className="row" style={{ gap: 8 }}>
+            <button aria-label="Buscar amigos" onClick={() => setAdding(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="search" s={18} w={2} /></button>
+            <button aria-label="Sumar amigos" onClick={() => setAdding(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" s={18} w={2} /></button>
+          </div>
+        </div>
       </div>
       {ctx.incoming.length > 0 && (
         <button onClick={() => ctx.go('news')} className="row" style={{ width: 'calc(100% - 40px)', margin: '8px 20px 0', padding: '10px 12px', background: 'var(--lim)', borderRadius: 16, border: 0, fontWeight: 800, fontSize: 14, textAlign: 'left' }}>
