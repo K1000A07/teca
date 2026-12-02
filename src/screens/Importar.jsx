@@ -16,7 +16,7 @@ export function ImportTutorial({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2 className="h" style={{ fontSize: 30, lineHeight: 1.05, margin: 0 }}>Importar títulos</h2>
-      <Step n={1}><div><b style={{ fontWeight: 800 }}>{IMPORT_COINS} tecoins, una vez por cuenta.</b> Si después subís otra lista, se suman títulos pero no tecoins.</div></Step>
+      <Step n={1}><div><b style={{ fontWeight: 800 }}>{IMPORT_COINS} tecoins por Goodreads y {IMPORT_COINS} por Letterboxd.</b> Cada fuente da sus tecoins una sola vez.</div></Step>
       <Step n={2}><div><b style={{ fontWeight: 800 }}>El ranking cuenta solo {y}.</b> Los títulos de otros años quedan en tu estante.</div></Step>
       <Step n={3}><div><b style={{ fontWeight: 800 }}>Revisá cada título.</b> Algunas reseñas o datos pueden no pasar.</div></Step>
       <div className="light" style={{ marginTop: 22, borderTop: '1px solid var(--line)', paddingTop: 14, letterSpacing: '.18em' }}>Cómo sacar el archivo</div>
@@ -116,9 +116,10 @@ export function Importar({ ctx, first }) {
       }
       let coins = 0
       if (saved.length) {
-        const { data } = await sb.rpc('reclamar_importar')
+        const fuente = list[0]?.kind === 'book' ? 'goodreads' : 'letterboxd'
+        const { data } = await sb.rpc('reclamar_importar', { p_fuente: fuente })
         coins = data || 0
-        if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true }))
+        if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true, [fuente === 'goodreads' ? 'importar_goodreads' : 'importar_letterboxd']: true }))
       }
       setRes({ n: saved.length, dup, fixed, coins, kind: list[0]?.kind })
     } catch (e) {
@@ -187,7 +188,7 @@ export function Importar({ ctx, first }) {
           </div>
         )}
 
-        <p style={{ margin: '16px 0 28px', textAlign: 'center', fontWeight: 300, fontSize: 12, color: 'var(--gris)', lineHeight: 1.6 }}>{IMPORT_COINS} tecoins, una sola vez por cuenta ·<br /><button className="linkbtn" style={{ fontSize: 12, color: 'var(--ink)' }} onClick={() => setTuto(true)}>Ver tutorial</button></p>
+        <p style={{ margin: '16px 0 28px', textAlign: 'center', fontWeight: 300, fontSize: 12, color: 'var(--gris)', lineHeight: 1.6 }}>{IMPORT_COINS} tecoins por Goodreads y {IMPORT_COINS} por Letterboxd, una vez cada uno ·<br /><button className="linkbtn" style={{ fontSize: 12, color: 'var(--ink)' }} onClick={() => setTuto(true)}>Ver tutorial</button></p>
       </div>
       {prog && <Buscando done={prog[0]} total={prog[1]} />}
       {tuto && <ImportTutorial onClose={closeTuto} />}

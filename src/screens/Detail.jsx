@@ -128,7 +128,7 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
       <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 6 }}>{genreLabels(current.genre).map((g) => <span key={g} className="chip">{g}</span>)}{meta.length > 0 && <span className="chip">{meta.join(' · ')}</span>}</div>
       {mine && (
         <div className="row" style={{ marginTop: 14, justifyContent: 'space-between', background: 'var(--cell)', borderRadius: 99, padding: '6px 6px 6px 16px' }}>
-          <span style={{ fontSize: 14, fontWeight: 300 }}>La viste <b style={{ fontWeight: 800 }}>{vistas}</b> {vistas === 1 ? 'vez' : 'veces'}</span>
+          <span style={{ fontSize: 14, fontWeight: 300 }}>{current.kind === 'book' ? 'Lo leíste' : 'La viste'} <b style={{ fontWeight: 800 }}>{vistas}</b> {vistas === 1 ? 'vez' : 'veces'}</span>
           <span className="row" style={{ gap: 6 }}>
             <button aria-label="Restar una vez" disabled={vistas <= 1} onClick={() => setVistas(vistas - 1)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: '#fff', fontSize: 18, lineHeight: 1, opacity: vistas <= 1 ? .35 : 1 }}>−</button>
             <button aria-label="Sumar una vez" onClick={() => setVistas(vistas + 1)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'var(--lim)', fontSize: 18, lineHeight: 1, fontWeight: 800 }}>+</button>

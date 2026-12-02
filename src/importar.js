@@ -154,12 +154,15 @@ export async function enrich(rows, onProgress, conc = 6) {
         const n = norm(r.title)
         const byName = (f) => norm(f.title) === n || norm(f.original_title) === n
         let found = await Promise.race([searchTitles(r.kind, r.title, r.kind === 'book' ? r.creator : ''), lim()])
-        // Goodreads trae los títulos en inglés: si hay edición en español del mismo autor, se usa su título
-        const lastName = norm(r.creator || '').split(' ').pop()
-        const esHit = r.translate ? found.find((f) => f.lang === 'es' && f.title && (!lastName || norm(f.creator).includes(lastName))) : null
-        if (esHit) r.title = clip(esHit.title, 200)
+        // Goodreads trae los títulos en inglés: se pide el título en castellano de la edición en español
+        if (r.translate) {
+          try {
+            const q = new URLSearchParams({ title: r.title, ...(r.creator ? { author: r.creator } : {}) })
+            const t = await Promise.race([fetch(`/api/titulo-es?${q}`).then((x) => x.json()), lim().then(() => ({}))])
+            if (t?.title) r.title = clip(t.title, 200)
+          } catch {}
+        }
         let m = found.find((f) => f.cover_url && byName(f) && (r.kind !== 'movie' || !r.year || (f.year && Math.abs(f.year - r.year) <= 1)))
-        if (!m && esHit?.cover_url) m = esHit
         if (!m && r.kind === 'movie' && r.year) {
           // Título en otro idioma (ej. el original): se busca con el año y se acepta el resultado de ese año.
           found = await Promise.race([searchTitles(r.kind, r.title, '', r.year), lim()])
