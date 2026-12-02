@@ -93,6 +93,15 @@ export async function readGoodreads(file) {
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
+// Libro importado cuya fecha no es de lectura real: marcado sin_fecha, o con finished_at a ≤1 día de created_at (el día de la importación; 1 día de tolerancia por zona horaria)
+export function sinFechaEfectiva(item) {
+  if (!item || !item.imported || item.kind !== 'book') return false
+  if (item.sin_fecha) return true
+  const f = String(item.finished_at || '').slice(0, 10), c = String(item.created_at || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(c)) return false
+  return Math.abs(Date.parse(f) - Date.parse(c)) <= 864e5
+}
+
 // Arma las filas a guardar y descarta duplicados (mismo título y mismo año de visto/leído, contra lo que ya está y dentro del archivo)
 export function prepare(list, existing, uid) {
   const cur = THIS_YEAR()
@@ -102,7 +111,7 @@ export function prepare(list, existing, uid) {
   // Lo que se importó antes sin fecha: si ahora llega con fecha, se le pone la fecha en vez de duplicarlo
   // Lo que ya se importó antes: si ahora llega con la fecha real de visto/leído y es otra, se corrige la fecha en vez de duplicar
   const imp = new Map(existing.filter((i) => i.imported).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
-  const undated = new Map(existing.filter((i) => i.sin_fecha).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
+  const undated = new Map(existing.filter((i) => i.sin_fecha || sinFechaEfectiva(i)).map((i) => [`${i.kind}|${norm(i.title)}`, i]))
   const rows = [], fixes = []
   const fixed = new Set()
   // Completa lo que le faltaba a un título que ya estaba (reseña, estrellas) sin pisar nada
@@ -121,16 +130,18 @@ export function prepare(list, existing, uid) {
     }
     const u = undated.get(nk)
     if (u && !fixed.has(u.id) && (o.date || o.review || o.stars)) {
-      const patch = fill(u, o, o.date ? { finished_at: o.date, sin_fecha: false } : {})
+      const cambia = o.date && (u.sin_fecha || String(u.finished_at).slice(0, 10) !== o.date)
+      const patch = fill(u, o, cambia ? { finished_at: o.date, sin_fecha: false } : {})
       if (addFix(u, patch)) {
         undated.delete(nk)
         if (o.date && o.fromAdded) deAgregado++
         else if (!o.date) sinFecha++
         continue
       }
+      if (o.date) { dup++; continue } // ya tiene esa misma fecha: nada que corregir
     }
     // La fecha de agregado nunca pisa ni duplica un libro ya importado (que ya tiene su fecha)
-    if (o.fromAdded && ia && !ia.sin_fecha && !fixed.has(ia.id)) {
+    if (o.fromAdded && ia && !sinFechaEfectiva(ia) && !fixed.has(ia.id)) {
       if (!addFix(ia, fill(ia, o))) dup++
       continue
     }

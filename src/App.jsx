@@ -22,6 +22,8 @@ import { About } from './screens/About.jsx'
 import { Contact } from './screens/Contact.jsx'
 import { Importar } from './screens/Importar.jsx'
 import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
+import { GoodreadsFechasVentana, FECHAS_SEEN } from './screens/GoodreadsFechasVentana.jsx'
+import { sinFechaEfectiva } from './importar.js'
 import { DesafioScreen, DesafioVentana, DesafioCompleto, desafioVentanaKey, desafioOkKey, fase, anotarme } from './screens/Desafio.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
 
@@ -244,6 +246,15 @@ export default function App() {
     setProfile((p) => ({ ...p, tour_seen: nuevo }))
     sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
   }, [profile?.tour_seen, uid])
+  // Ventana "Revisá las fechas": una vez, solo con libros importados sin fecha efectiva; espera si hay otra ventana o tutorial (y bloquea a las demás por la sesión)
+  const [fechasV, setFechasV] = useState(false)
+  const fechasOk = !!profile && !seenNow.includes(FECHAS_SEEN) && items.some(sinFechaEfectiva) && !ventana && !ventanaOk && !desafioV && !desafioVOk && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  useEffect(() => {
+    if (!fechasOk || fechasV) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setFechasV(true) } }, 2500)
+    return () => clearTimeout(t)
+  }, [fechasOk, fechasV])
+  const fechasSeen = useCallback(() => { setFechasV(false); markSeen(FECHAS_SEEN) }, [markSeen])
   const startTour = useCallback(() => { setStack([{ s: 'lib' }]); setTeca('book'); setTimeout(() => setTour(true), 300) }, [])
 
   // ----- navegación con el botón "atrás" del celu -----
@@ -299,6 +310,7 @@ export default function App() {
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
       {ventana && ventanaOk && <ImportVentana onLater={ventanaSeen} onImport={() => { ventanaSeen(); go('importar', { first: true }) }} />}
+      {fechasV && <GoodreadsFechasVentana onLater={fechasSeen} onImport={() => { fechasSeen(); go('importar') }} />}
       {desafioV && desafio && <DesafioVentana ctx={ctx} onLater={desafioVSeen} onJoin={() => { desafioVSeen(); anotarme(ctx) }} />}
       {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
