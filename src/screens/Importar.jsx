@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Back, Sheet } from '../ui.jsx'
-import { IMPORT_COINS, THIS_YEAR, enrich, prepare, readGoodreads, readGoodreadsProfile, readLetterboxd } from '../importar.js'
+import { IMPORT_COINS, THIS_YEAR, enrich, prepare, readGoodreads, readLetterboxd } from '../importar.js'
 
-// "Importar lo que ya viste": Letterboxd (.zip/.csv) y Goodreads (link de perfil o .csv).
+// "Importar lo que ya viste": Letterboxd (.zip/.csv) y Goodreads (.csv).
 // El tutorial se muestra la primera vez que se toca la fila de Ajustes (importar1 en tour_seen).
 export const IMPORTAR_SEEN = 'importar1'
 
@@ -75,7 +75,6 @@ export function Importar({ ctx, first }) {
   const [tuto, setTuto] = useState(!!first && !seen)
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState(null)
-  const [link, setLink] = useState('')
   const [prog, setProg] = useState(null)
   const lb = useRef(), gr = useRef()
   useEffect(() => {
@@ -173,12 +172,8 @@ export function Importar({ ctx, first }) {
 
         <div style={card(false)}>
           <div className="light" style={{ letterSpacing: '.18em' }}>Goodreads</div>
-          <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Conectar con tu perfil</div>
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Pegá el link de tu perfil" inputMode="url" autoCapitalize="none" autoCorrect="off"
-            style={{ marginTop: 12, width: '100%', boxSizing: 'border-box', border: '1px solid #cfcbc2', borderRadius: 12, padding: '11px 12px', fontSize: 14, fontFamily: 'inherit', background: '#fff' }} />
-          <button className="btn" style={{ marginTop: 10, padding: 11, fontSize: 16 }} disabled={busy || !link.trim()} onClick={() => run(() => readGoodreadsProfile(link))}>{busy ? (prog ? `Buscando tapas… ${prog[0]} de ${prog[1]}` : 'Importando…') : 'Conectar'}</button>
-          <p style={{ margin: '10px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Trae hasta 100 libros leídos. ¿Tenés más? Subí el archivo de la web de Goodreads.</p>
-          <div className="light" style={{ marginTop: 14, letterSpacing: '.18em' }}>O subir el archivo</div>
+          <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Subir el archivo</div>
+          <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Bajalo desde Goodreads (Importar y exportar) y subilo acá. Traemos los títulos en español cuando existen.</p>
           <input ref={gr} type="file" accept=".csv,text/csv" hidden onChange={pick(readGoodreads)} />
           <button style={{ ...drop, marginTop: 8, padding: '14px 12px' }} disabled={busy} onClick={() => gr.current.click()}>Elegí el .csv que bajaste de Goodreads</button>
         </div>

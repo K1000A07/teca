@@ -1,7 +1,7 @@
 import { unzipSync, strFromU8 } from 'fflate'
 import { searchTitles } from './lib.js'
 
-// Lectura de lo que se importa desde Letterboxd (.zip o .csv) y Goodreads (.csv o link de perfil).
+// Lectura de lo que se importa desde Letterboxd (.zip o .csv) y Goodreads (.csv).
 // Año de cada título = año de la fecha en que se vio / leyó. Sin fecha: año en curso.
 
 export const IMPORT_COINS = 150
@@ -86,25 +86,9 @@ export async function readGoodreads(file) {
   const out = rows
     .filter((r) => r.Title && (r['Exclusive Shelf'] ? r['Exclusive Shelf'] === 'read' : !!r['Date Read']))
     .map((r) => ({ kind: 'book', title: r.Title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ''), creator: r.Author || null, year: num(r['Original Publication Year']) || num(r['Year Published']), stars: stars(r['My Rating']),
-      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']), real: !!normDate(r['Date Read']), cover_url: null, pages: num(r['Number of Pages']) }))
+      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']), real: !!normDate(r['Date Read']), cover_url: null, pages: num(r['Number of Pages']), translate: true }))
   if (!out.length) throw new Error('No encontramos libros leídos en ese archivo')
   return out
-}
-
-// Link de perfil → id numérico de Goodreads
-export function goodreadsId(link) {
-  const m = String(link || '').match(/goodreads\.com\/(?:user\/show|review\/list)\/(\d+)/i) || String(link || '').trim().match(/^(\d+)$/)
-  return m ? m[1] : null
-}
-
-export async function readGoodreadsProfile(link) {
-  const id = goodreadsId(link)
-  if (!id) throw new Error('Pegá el link de tu perfil de Goodreads (goodreads.com/user/show/...)')
-  const r = await fetch(`/api/goodreads?id=${id}`)
-  const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error || 'No pudimos leer ese perfil. Revisá que sea público.')
-  if (!j.books?.length) throw new Error('No encontramos libros leídos en ese perfil. ¿Es público?')
-  return j.books.map((b) => ({ kind: 'book', title: b.title, creator: b.author || null, year: b.year || null, stars: stars(b.stars), review: b.review || null, date: normDate(b.date), real: !!normDate(b.date), cover_url: b.cover || null, pages: b.pages || null }))
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -170,7 +154,12 @@ export async function enrich(rows, onProgress, conc = 6) {
         const n = norm(r.title)
         const byName = (f) => norm(f.title) === n || norm(f.original_title) === n
         let found = await Promise.race([searchTitles(r.kind, r.title, r.kind === 'book' ? r.creator : ''), lim()])
+        // Goodreads trae los títulos en inglés: si hay edición en español del mismo autor, se usa su título
+        const lastName = norm(r.creator || '').split(' ').pop()
+        const esHit = r.translate ? found.find((f) => f.lang === 'es' && f.title && (!lastName || norm(f.creator).includes(lastName))) : null
+        if (esHit) r.title = clip(esHit.title, 200)
         let m = found.find((f) => f.cover_url && byName(f) && (r.kind !== 'movie' || !r.year || (f.year && Math.abs(f.year - r.year) <= 1)))
+        if (!m && esHit?.cover_url) m = esHit
         if (!m && r.kind === 'movie' && r.year) {
           // Título en otro idioma (ej. el original): se busca con el año y se acepta el resultado de ese año.
           found = await Promise.race([searchTitles(r.kind, r.title, '', r.year), lim()])
