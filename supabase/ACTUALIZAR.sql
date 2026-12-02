@@ -1254,3 +1254,6 @@ begin
 end;
 $$;
 grant execute on function public.reclamar_importar(text) to authenticated;
+
+-- ===== 40 · Desafíos =====
+-- (el archivo completo, con la palabra 'yo' / 'todos' para elegir quién lo ve, está en supabase/40_desafios.sql)

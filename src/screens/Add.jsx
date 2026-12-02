@@ -3,6 +3,7 @@ import { sb } from '../supabase.js'
 import { useImpression } from '../track.js'
 import { Coin, Cover, Icon, Sheet, Stars } from '../ui.jsx'
 import { buzz, confetti } from '../fx.js'
+import { DesafioSumaste, fase } from './Desafio.jsx'
 import { GENRES, KINDS, KIND_ORDER, PLATFORMS, coinsFor, genreList, searchTitles } from '../lib.js'
 
 async function shrinkKeep(file, max) {
@@ -25,6 +26,7 @@ function Choice({ on, title, sub, onClick }) {
 }
 
 export function AddSheet({ ctx, onClose, edit, prefill }) {
+  const [desafioUp, setDesafioUp] = useState(null)
   const [kind, setKind] = useState(edit?.kind || prefill?.kind || ctx.teca)
   const [f, setF] = useState(edit ? { ...edit, genres: genreList(edit.genre), in_theaters: edit.seen_where === 'cine' } : prefill ? { stars: 0, review: '', seen_where: 'casa', platform: null, format: 'papel', title: prefill.title, creator: prefill.creator || '', year: prefill.year || null, cover_url: prefill.cover_url || null, pages: prefill.pages || null, seasons: prefill.seasons || null, genres: genreList(prefill.genre) } : { genres: [], title: '', creator: '', year: null, cover_url: null, pages: null, seasons: null, stars: 0, genre: null, review: '', seen_where: 'casa', platform: null, format: 'papel' })
   const [q, setQ] = useState(edit?.title || prefill?.title || '')
@@ -77,21 +79,29 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
     ctx.setItems((xs) => edit ? xs.map((x) => (x.id === edit.id ? res.data : x)) : [...xs, res.data])
     if (first) { const before = ctx.profile.bonus_coins || 0; const { data: p } = await sb.from('profiles').select('*').eq('id', ctx.uid).single(); if (p) { ctx.setProfile(p); if ((p.bonus_coins || 0) > before) setTimeout(() => ctx.say(`¡+${p.bonus_coins - before} tecoins de bienvenida por sumarte con un link!`), 1200) } }
     ctx.setTeca(kind)
-    if (edit) { ctx.say('Listo, guardado'); onClose() } else setDone(res.data)
+    if (edit) { ctx.say('Listo, guardado'); onClose(); return }
+    // Desafío: si lo que cargaste suma, se muestra cuánto subió (la base da los tecoins)
+    const d0 = ctx.desafio
+    if (d0?.mio && fase(d0) === 'corre') {
+      const d1 = await ctx.loadDesafio()
+      if (d1?.mio && d1.mio.coins > d0.mio.coins) setDesafioUp({ from: d0.mio.pct, to: d1.mio.pct, coins: d1.mio.coins - d0.mio.coins, d: d1, item: res.data })
+    }
+    setDone(res.data)
   }
 
   useEffect(() => { if (done) { buzz([20, 40, 20]); const t = setTimeout(() => confetti(), 350); return () => clearTimeout(t) } }, [done])
 
-  if (done) return (
+  if (done) { const extra = desafioUp?.coins || 0; return (
     <Sheet onClose={onClose}>
       <div style={{ textAlign: 'center', padding: '10px 0 4px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 46, letterSpacing: '-0.05em' }}>+{done.coins} <Coin s={42} /></div>
-        <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.coins} tecoins!</h2>
-        <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu {KINDS[done.kind].teca}<span className="serif">teca</span>.</p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 46, letterSpacing: '-0.05em' }}>+{done.coins + extra} <Coin s={42} /></div>
+        <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.coins + extra} tecoins!</h2>
+        <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu {KINDS[done.kind].teca}<span className="serif">teca</span>.{extra > 0 && <><br />{done.coins} por cargarl{done.kind === 'movie' ? 'a' : 'o'} y {extra} por el desafío.</>}</p>
+        {desafioUp && <DesafioSumaste up={desafioUp} />}
         <div style={{ marginTop: 22 }}><button className="btn" onClick={onClose}>Ver mi {KINDS[done.kind].teca}teca</button></div>
       </div>
     </Sheet>
-  )
+  ) }
 
   return (
     <Sheet onClose={onClose} headerOnly>

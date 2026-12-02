@@ -10,6 +10,7 @@ import { TopBar, TecaTabs, useSwipe } from './Home.jsx'
 import { Review } from './Detail.jsx'
 import { toggleSave } from '../save.js'
 import { useImpression } from '../track.js'
+import { DesafioCard } from './Desafio.jsx'
 
 function PeopleSearch({ ctx, q, setQ, autoFocus = false, placeholder = '@juli' }) {
   const [res, setRes] = useState([])
@@ -88,7 +89,8 @@ export function Friends({ ctx }) {
   return (
     <div>
       <TopBar title="Conecta" ctx={ctx} coins={false} />
-      <div className="pad" style={{ paddingTop: 16 }}>
+      <DesafioCard ctx={ctx} />
+      <div className="pad" style={{ paddingTop: ctx.desafio ? 24 : 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 className="h" style={{ fontSize: 20 }}>Amigos</h2>
           <div className="row" style={{ gap: 8 }}>

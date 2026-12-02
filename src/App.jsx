@@ -22,6 +22,7 @@ import { About } from './screens/About.jsx'
 import { Contact } from './screens/Contact.jsx'
 import { Importar } from './screens/Importar.jsx'
 import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
+import { DesafioScreen, DesafioVentana, DesafioCompleto, desafioVentanaKey, desafioOkKey, fase, anotarme } from './screens/Desafio.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
 
 // Guardamos el código de regalo del link (?regalo=...) hasta que la persona tenga su perfil
@@ -66,6 +67,7 @@ export default function App() {
   const [arrangeReq, setArrangeReq] = useState(false)
   const [giftTour, setGiftTour] = useState(null)
   const giftClaimed = useRef(false)
+  const [desafio, setDesafioRaw] = useState(null)
 
   const uid = session?.user?.id
   const view = stack[stack.length - 1]
@@ -116,7 +118,26 @@ export default function App() {
     } else setFeed([])
   }, [uid])
 
+  // Desafío actual (la base decide si se ve; si estás anotada marca el día y da los tecoins nuevos)
+  const setDesafio = useCallback((d) => {
+    setDesafioRaw(d || null)
+    if (d && typeof d.bonus_coins === 'number') setProfile((p) => (p && p.bonus_coins !== d.bonus_coins ? { ...p, bonus_coins: d.bonus_coins } : p))
+  }, [])
+  const loadDesafio = useCallback(async () => {
+    if (!uid) return null
+    const { data, error } = await sb.rpc('desafio_actual')
+    if (error) return null
+    setDesafio(data); return data || null
+  }, [uid, setDesafio])
+
   useEffect(() => { loadProfile() }, [loadProfile])
+  useEffect(() => {
+    if (!profile?.id) return
+    loadDesafio()
+    const f = () => { if (document.visibilityState === 'visible') loadDesafio() }
+    document.addEventListener('visibilitychange', f)
+    return () => document.removeEventListener('visibilitychange', f)
+  }, [profile?.id, loadDesafio])
   useEffect(() => { if (profile?.id) loadAll() }, [profile?.id, loadAll])
   useEffect(() => {
     if (!profile?.id) return
@@ -191,7 +212,25 @@ export default function App() {
   const [ventana, setVentana] = useState(false)
   const tourPending = !!profile && !seenNow.includes('tour2') && !localStorage.getItem(`teca.tour2.${uid}`)
   useEffect(() => { if (tour || tourPending || giftTour || giftPending || showEstante) sessionStorage.setItem('teca.tutoSesion', '1') }, [tour, tourPending, giftTour, giftPending, showEstante])
-  const ventanaOk = !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  // Ventana del desafío: una vez, a quien no se anotó, en una sesión sin otros tutoriales (va antes que la de importar)
+  const [desafioV, setDesafioV] = useState(false)
+  const desafioVOk = !!desafio && !desafio.mio && fase(desafio) !== 'fin' && !seenNow.includes(desafioVentanaKey(desafio)) && !tourPending && stack.length === 1 && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante && !ventana
+  useEffect(() => {
+    if (!desafioVOk || desafioV) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setDesafioV(true) } }, 1500)
+    return () => clearTimeout(t)
+  }, [desafioVOk, desafioV])
+  const markSeen = useCallback((key) => {
+    const seen = profile?.tour_seen || []
+    if (seen.includes(key)) return
+    const nuevo = [...seen, key]
+    setProfile((p) => ({ ...p, tour_seen: nuevo }))
+    sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
+  }, [profile?.tour_seen, uid])
+  const desafioVSeen = useCallback(() => { setDesafioV(false); if (desafio) markSeen(desafioVentanaKey(desafio)) }, [desafio, markSeen])
+  // Festejo al completar el desafío: una vez
+  const completoOk = !!desafio?.mio?.completado_at && !seenNow.includes(desafioOkKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
+  const ventanaOk = !desafioV && !desafioVOk && !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
   useEffect(() => {
     if (!ventanaOk || ventana) return
     const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) setVentana(true) }, 2000)
@@ -224,7 +263,7 @@ export default function App() {
   const hasNews = incoming.length > 0 || feed.some(sinVer) || saveRewards.some(sinVer) || refs.some(sinVer)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards }
+  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, desafio, setDesafio, loadDesafio }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -245,7 +284,7 @@ export default function App() {
     lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
     friend: <FriendTeca ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />,
     settings: <Settings ctx={ctx} />, privacy: <Privacy ctx={ctx} />, policy: <Policy ctx={ctx} />, terms: <Terms ctx={ctx} />, tecoins: <Tecoins ctx={ctx} />,
-    install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />,
+    install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />, desafio: <DesafioScreen ctx={ctx} />,
   }
   const root = stack[0].s
   return (
@@ -260,6 +299,8 @@ export default function App() {
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
       {ventana && ventanaOk && <ImportVentana onLater={ventanaSeen} onImport={() => { ventanaSeen(); go('importar', { first: true }) }} />}
+      {desafioV && desafio && <DesafioVentana ctx={ctx} onLater={desafioVSeen} onJoin={() => { desafioVSeen(); anotarme(ctx) }} />}
+      {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />
