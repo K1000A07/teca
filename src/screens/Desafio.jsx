@@ -83,6 +83,39 @@ export function DesafioArte({ h = 138 }) {
     </div>
   )
 }
+// Banners con foto por desafío (fotos en public/desafio; diseño en el canvas "teca — Banners del desafío").
+// Si un desafío no tiene, se usa la ilustración.
+const BANNERS = {
+  'finde-largo-2026': {
+    frase: ['finde largo', 'y tu cuerpo', 'lo sabe'], frase2: ['finde largo y tu', 'cuerpo lo sabe'],
+    alt: 'Nena con anteojos de sol recostada en una reposera al sol, con una botellita de jugo en la mano',
+    card: { src: '/desafio/finde.jpg', pos: '100% 55%' },
+    detalle: { src: '/desafio/finde-detalle.jpg', pos: '85% 69%' },
+    cabecera: { src: '/desafio/finde-cabecera.jpg', pos: '95% 55%' },
+  },
+}
+const LUGAR = {
+  card: { h: 138, foto: 'card', size: 28, left: 16, bottom: 14 },
+  ventana: { h: 120, foto: 'card', size: 30, left: 16, bottom: 12 },
+  detalle: { h: 236, foto: 'detalle', size: 42, left: 20, bottom: 45 },
+  cabecera: { h: 150, foto: 'cabecera', size: 26, left: 20, bottom: 14 },
+  anotada: { h: 112, foto: 'card', size: 28, left: 16, bottom: 14, dos: true },
+}
+export const tieneBanner = (d) => !!BANNERS[d?.id]
+export function Banner({ d, lugar, children, style }) {
+  const b = BANNERS[d.id], L = LUGAR[lugar]
+  if (!b) return <div style={{ position: 'relative', ...style }}><DesafioArte h={L.h} />{children}</div>
+  const f = b[L.foto]
+  return (
+    <div style={{ position: 'relative', height: L.h, overflow: 'hidden', background: '#6E7378', ...style }}>
+      <img src={f.src} alt={b.alt} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: f.pos }} />
+      <div aria-hidden="true" style={{ position: 'absolute', left: L.left, bottom: L.bottom, color: '#fff', fontWeight: 800, fontSize: L.size, letterSpacing: '-0.1em', lineHeight: 0.82, whiteSpace: 'nowrap' }}>
+        {(L.dos ? b.frase2 : b.frase).map((x, i) => <div key={i}>{x}</div>)}
+      </div>
+      {children}
+    </div>
+  )
+}
 const Pill = ({ children, dark }) => <span style={{ display: 'inline-block', borderRadius: 99, padding: '5px 10px', fontWeight: 800, fontSize: 12, ...(dark ? { background: 'var(--ink)', color: 'var(--lim)' } : { background: '#fff', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }) }}>{children}</span>
 export function Barra({ pct, h = 14 }) {
   return (
@@ -119,13 +152,15 @@ export function DesafioCard({ ctx }) {
   if (!d) return null
   const f = fase(d), m = d.mio
   if (f === 'fin' && !m) return null
-  const open = () => ctx.go('desafio')
-  const box = { margin: '0 20px', borderRadius: 22, overflow: 'hidden', boxShadow: 'inset 0 0 0 1.5px var(--ink)', background: '#fff' }
+  const open = (e) => { e?.stopPropagation(); ctx.go('desafio') }
+  const box = { margin: '0 20px', borderRadius: 22, overflow: 'hidden', boxShadow: 'inset 0 0 0 1.5px var(--ink)', background: '#fff', cursor: 'pointer' }
+  // Toda la tarjeta abre el desafío (además del botón)
+  const tap = { onClick: open, role: 'link', tabIndex: 0, 'aria-label': `Ver el desafío ${d.titulo}`, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e) } } }
   const head = <div style={{ padding: '14px 20px 10px' }}><h2 className="h" style={{ fontSize: 26 }}>Desafíos</h2></div>
   if (!m) return (<>
     {head}
-    <div style={box}>
-      <div style={{ position: 'relative' }}><DesafioArte /><div style={{ position: 'absolute', top: 14, left: 14 }}><Pill>{f === 'antes' ? `Empieza ${empiezaTexto(d)}` : quedanDias(d)}</Pill></div><div style={{ position: 'absolute', top: 14, right: 14 }}><Pill dark>hasta 250 tecoins</Pill></div></div>
+    <div style={box} {...tap}>
+      <Banner d={d} lugar="card"><div style={{ position: 'absolute', top: 14, left: 14 }}><Pill>{f === 'antes' ? `Empieza ${empiezaTexto(d)}` : quedanDias(d)}</Pill></div><div style={{ position: 'absolute', top: 14, right: 14 }}><Pill dark>hasta 250 tecoins</Pill></div></Banner>
       <div style={{ padding: '14px 16px 16px' }}>
         <div className="light">Desafío · fin de semana largo</div>
         <div style={{ fontWeight: 800, fontSize: 22, letterSpacing: '-0.04em', marginTop: 6, lineHeight: 1 }}><Titulo d={d} /></div>
@@ -143,14 +178,17 @@ export function DesafioCard({ ctx }) {
   const texto = f === 'antes' ? 'Lo que cargues desde el sábado suma solo.' : m.pct === 100 ? `Ganaste los ${m.coins} tecoins.` : f === 'fin' ? `Llegaste al ${m.pct}% y ganaste ${m.coins} tecoins.` : faltan(d)
   return (<>
     {head}
-    <div style={box}>
-      <div style={{ background: 'var(--lim)', position: 'relative', padding: '14px 16px 16px', overflow: 'hidden' }}>
+    <div style={box} {...tap}>
+      {tieneBanner(d) ? <>
+        <Banner d={d} lugar="anotada"><div style={{ position: 'absolute', top: 14, left: 16 }}><Pill>{pill}</Pill></div></Banner>
+        <div style={{ padding: '14px 16px 0', fontWeight: 300, fontSize: 14 }}>{sub}</div>
+      </> : <div style={{ background: 'var(--lim)', position: 'relative', padding: '14px 16px 16px', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', right: -34, top: -40, width: 120, height: 120, borderRadius: '50%', background: 'var(--cel)' }} />
         <div style={{ position: 'relative' }}><Pill>{pill}</Pill></div>
         <div style={{ position: 'relative', fontWeight: 800, fontSize: 22, letterSpacing: '-0.04em', marginTop: 12, lineHeight: 1 }}><Titulo d={d} /></div>
         <div style={{ position: 'relative', fontWeight: 300, fontSize: 14, marginTop: 4 }}>{sub}</div>
-      </div>
-      <div style={{ padding: '14px 16px 16px' }}>
+      </div>}
+      <div style={{ padding: tieneBanner(d) ? '8px 16px 16px' : '14px 16px 16px' }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
           <span style={{ fontWeight: 800, fontSize: 26, letterSpacing: '-0.045em' }}>{m.pct}% <span style={{ fontWeight: 300, fontSize: 14, letterSpacing: 0 }}>completado</span></span>
           <span className="row" style={{ gap: 5, fontWeight: 800, fontSize: 14 }}>{m.coins} de 250 <Coin s={17} /></span>
@@ -235,7 +273,7 @@ export function DesafioScreen({ ctx }) {
 
   if (!m || f === 'antes') return (
     <div style={{ paddingBottom: 30 }}>
-      <div style={{ position: 'relative' }}><DesafioArte h={236} />{back}</div>
+      <Banner d={d} lugar="detalle">{back}</Banner>
       <div className="pad" style={{ paddingTop: 18 }}>
         {titulo}
         <div style={{ fontWeight: 300, fontSize: 15, marginTop: 8, lineHeight: 1.35 }}>Terminá un libro o una serie, mirá 3 pelis, sumá a alguien a <T /> y entrá cada día del finde largo.</div>
@@ -275,7 +313,8 @@ export function DesafioScreen({ ctx }) {
   const nd = (m.dias || []).length
   return (
     <div style={{ paddingBottom: 30 }}>
-      <div style={{ position: 'relative', background: 'var(--lim)', height: 150, overflow: 'hidden' }}><div style={{ position: 'absolute', right: -30, top: -44, width: 150, height: 150, borderRadius: '50%', background: 'var(--cel)' }} />{back}</div>
+      {tieneBanner(d) ? <Banner d={d} lugar="cabecera">{back}</Banner>
+        : <div style={{ position: 'relative', background: 'var(--lim)', height: 150, overflow: 'hidden' }}><div style={{ position: 'absolute', right: -30, top: -44, width: 150, height: 150, borderRadius: '50%', background: 'var(--cel)' }} />{back}</div>}
       <div className="pad" style={{ paddingTop: 18 }}>
         {titulo}
         <div style={{ fontWeight: 300, fontSize: 14, marginTop: 6 }}>{rangoTexto(d)} · <b style={{ fontWeight: 800 }}>{f === 'fin' ? 'terminó' : quedanDias(d).toLowerCase()}</b></div>
@@ -320,7 +359,7 @@ export function DesafioVentana({ ctx, onLater, onJoin }) {
   const d = ctx.desafio
   return (
     <NovedadVentana
-      media={<div style={{ width: '100%', height: '100%', borderRadius: 18, overflow: 'hidden' }}><DesafioArte h={120} /></div>}
+      media={<div style={{ width: '100%', height: '100%', borderRadius: 18, overflow: 'hidden' }}><Banner d={d} lugar="ventana" /></div>}
       title={<Titulo d={d} />} label={d.titulo}
       text={<>Del {rangoTexto(d).toLowerCase()}: terminá un libro o una serie, mirá 3 pelis y sumá a alguien a <T />. Ganás hasta 250 tecoins.{fase(d) === 'antes' && <><br /><b style={{ fontWeight: 800 }}>Anotate desde hoy. Los títulos cuentan desde el sábado.</b></>}</>}
       cta="Participar" onCta={onJoin} onLater={onLater} />
