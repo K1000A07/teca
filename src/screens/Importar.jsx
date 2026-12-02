@@ -60,6 +60,8 @@ function Result({ r, onClose }) {
         {r.dup > 0 && <> Ignoramos <b>{r.dup}</b> que ya tenías.</>}
         {r.fixed > 0 && <> Completamos <b>{r.fixed}</b> que ya estaban (fecha, reseña o estrellas).</>}
       </p>
+      {r.deAgregado > 0 && <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}><b>{r.deAgregado}</b> {r.deAgregado === 1 ? 'libro no tenía' : 'libros no tenían'} fecha de lectura: {r.deAgregado === 1 ? 'le pusimos la fecha en que lo agregaste' : 'les pusimos la fecha en que los agregaste'} a Goodreads.</p>}
+      {r.sinFecha > 0 && r.kind === 'book' && <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}><b>{r.sinFecha}</b> {r.sinFecha === 1 ? 'quedó sin fecha' : 'quedaron sin fecha'} (Goodreads no tiene ni la de lectura ni la de agregado) y no {r.sinFecha === 1 ? 'suma' : 'suman'} al ranking.</p>}
       <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>{r.coins ? <b>+{r.coins} tecoins.</b> : 'Los tecoins de la importación ya los recibiste.'}</p>
       <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, color: 'var(--gris)' }}>Revisá cada título: algunas reseñas o datos pueden no haber pasado.</p>
       <button className="btn" style={{ marginTop: 22 }} onClick={onClose}>Ver mi estante</button>
@@ -98,7 +100,7 @@ export function Importar({ ctx, first }) {
     setBusy(true)
     try {
       const list = await read()
-      const { rows, dup, fixes } = prepare(list, ctx.items, ctx.uid)
+      const { rows, dup, fixes, sinFecha, deAgregado } = prepare(list, ctx.items, ctx.uid)
       if (rows.length) { setProg([0, rows.length]); await enrich(rows, (d, t) => setProg([d, t])); setProg(null) }
       let saved = []
       for (let i = 0; i < rows.length; i += 100) {
@@ -121,7 +123,7 @@ export function Importar({ ctx, first }) {
         coins = data || 0
         if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true, [fuente === 'goodreads' ? 'importar_goodreads' : 'importar_letterboxd']: true }))
       }
-      setRes({ n: saved.length, dup, fixed, coins, kind: list[0]?.kind })
+      setRes({ n: saved.length, dup, fixed, sinFecha, deAgregado, coins, kind: list[0]?.kind })
     } catch (e) {
       ctx.say(e.message || 'No se pudo importar')
     }

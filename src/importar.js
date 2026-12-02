@@ -86,7 +86,7 @@ export async function readGoodreads(file) {
   const out = rows
     .filter((r) => r.Title && (r['Exclusive Shelf'] ? r['Exclusive Shelf'] === 'read' : !!r['Date Read']))
     .map((r) => ({ kind: 'book', title: r.Title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ''), creator: r.Author || null, year: num(r['Original Publication Year']) || num(r['Year Published']), stars: stars(r['My Rating']),
-      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']), real: !!normDate(r['Date Read']), cover_url: null, pages: num(r['Number of Pages']), translate: true }))
+      review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']) || normDate(r['Date Added']), real: !!normDate(r['Date Read']), fromAdded: !normDate(r['Date Read']) && !!normDate(r['Date Added']), cover_url: null, pages: num(r['Number of Pages']), translate: true }))
   if (!out.length) throw new Error('No encontramos libros leídos en ese archivo')
   return out
 }
@@ -112,7 +112,7 @@ export function prepare(list, existing, uid) {
     return patch
   }
   const addFix = (it, patch) => { if (!Object.keys(patch).length) return false; fixes.push({ id: it.id, patch }); fixed.add(it.id); return true }
-  let dup = 0
+  let dup = 0, sinFecha = 0, deAgregado = 0
   for (const o of list) {
     const nk = `${o.kind}|${norm(o.title)}`
     const ia = imp.get(nk)
@@ -122,7 +122,17 @@ export function prepare(list, existing, uid) {
     const u = undated.get(nk)
     if (u && !fixed.has(u.id) && (o.date || o.review || o.stars)) {
       const patch = fill(u, o, o.date ? { finished_at: o.date, sin_fecha: false } : {})
-      if (addFix(u, patch)) { undated.delete(nk); continue }
+      if (addFix(u, patch)) {
+        undated.delete(nk)
+        if (o.date && o.fromAdded) deAgregado++
+        else if (!o.date) sinFecha++
+        continue
+      }
+    }
+    // La fecha de agregado nunca pisa ni duplica un libro ya importado (que ya tiene su fecha)
+    if (o.fromAdded && ia && !ia.sin_fecha && !fixed.has(ia.id)) {
+      if (!addFix(ia, fill(ia, o))) dup++
+      continue
     }
     const date = o.date || hoy
     const k = `${nk}|${date.slice(0, 4)}`
@@ -137,8 +147,10 @@ export function prepare(list, existing, uid) {
       seen_where: null, format: null }
     byKey.set(k, row)
     rows.push(row)
+    if (!o.date) sinFecha++
+    else if (o.fromAdded) deAgregado++
   }
-  return { rows, dup, fixes }
+  return { rows, dup, fixes, sinFecha, deAgregado }
 }
 
 // Busca tapa (y datos que falten) de cada título nuevo en los mismos buscadores que usa "Sumar un título".
