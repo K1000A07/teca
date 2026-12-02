@@ -5,7 +5,7 @@ import { timeAgo } from '../lib.js'
 // Panel › Notificaciones › Automáticas: reglas armadas con piezas que se combinan.
 // La base las revisa cada 15 minutos (supabase/33_avisos_automaticos.sql) y api/push-auto.js manda los avisos.
 export const OPENS = [['/app', 'Mi teca'], ['/app?tab=friends', 'Amigos'], ['/app?tab=rank', 'Ranking'], ['/app?tab=me', 'Mi perfil']]
-const TRIGGERS = [['alta', 'Después de crear la cuenta'], ['inactivo', 'Cuando deja de entrar'], ['fecha', 'Día y hora fijos']]
+const TRIGGERS = [['alta', 'Después de crear la cuenta'], ['inactivo', 'Cuando deja de entrar'], ['fecha', 'Día y hora fijos'], ['podio_sube', 'Entra al podio'], ['podio_baja', 'Sale del podio']]
 const ORIGENES = [['invitacion', 'Invitación personal'], ['regalo', 'Link de regalo'], ['landing', 'appteca.com.ar'], ['directo', 'Directo a la app'], ['app', 'App instalada'], ['none', 'Sin dato']]
 const CELUS = [['ios_app', 'iPhone con la app'], ['ios_web', 'iPhone en Safari'], ['android', 'Android'], ['desktop', 'Compu']]
 const UNITS = [[1, 'minutos'], [60, 'horas'], [1440, 'días']]
@@ -18,7 +18,8 @@ const label = (list, k) => list.find(([v]) => v === k)?.[1] || k
 
 export function describe(r) {
   const a = r.audience || {}
-  const when = r.trigger === 'fecha' ? (r.send_at ? new Date(r.send_at).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'sin fecha')
+  const when = r.trigger === 'podio_sube' ? 'entra al top 3 del ranking' : r.trigger === 'podio_baja' ? 'sale del top 3 del ranking'
+    : r.trigger === 'fecha' ? (r.send_at ? new Date(r.send_at).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'sin fecha')
     : r.trigger === 'inactivo' ? `${delayText(r.delay_minutes)} sin entrar` : `${delayText(r.delay_minutes)} después de crear la cuenta`
   const who = []
   if (a.origen?.length) who.push(a.origen.map((o) => label(ORIGENES, o)).join(' o '))
@@ -124,7 +125,8 @@ export function AutoPanel({ say }) {
           <label className="field" style={{ marginTop: 0 }}><span className="light">Nombre (solo lo ves vos)</span><input className="input" value={d.name} onChange={(e) => set('name', e.target.value)} /></label>
 
           <Field t="Cuándo"><Chips list={TRIGGERS} value={d.trigger} onPick={(k) => set('trigger', k)} /></Field>
-          {d.trigger === 'fecha'
+          {d.trigger.startsWith('podio') ? <p style={{ fontWeight: 300, fontSize: 14, marginTop: 8 }}>Ranking general del año, de toda la app. Podés usar {'{nombre}'} en el título o el texto.</p>
+            : d.trigger === 'fecha'
             ? <input className="input" type="datetime-local" style={{ marginTop: 8, maxWidth: 260 }} value={toLocal(d.send_at)} onChange={(e) => set('send_at', e.target.value ? new Date(e.target.value).toISOString() : null)} />
             : <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
                 <input className="input" type="number" min="0" value={n} onChange={(e) => set('delay_minutes', Math.max(0, Number(e.target.value) || 0) * unit)} style={{ width: 72, textAlign: 'center' }} />
@@ -157,10 +159,11 @@ export function AutoPanel({ say }) {
           <div className="light">Así se ve en el celu</div>
           <div style={{ marginTop: 10, maxWidth: 380, background: 'rgba(245,245,245,.95)', borderRadius: 22, padding: 14, boxShadow: '0 10px 30px -10px rgba(0,0,0,.3)', display: 'flex', gap: 12 }}>
             <img src="/icons/icon-192.png" alt="" style={{ width: 38, height: 38, borderRadius: 9 }} />
-            <div style={{ flex: 1, minWidth: 0 }}><div className="between"><b style={{ fontSize: 14 }}>{d.title || 'Título del aviso'}</b><span className="muted" style={{ fontSize: 12 }}>ahora</span></div><div style={{ fontSize: 14, fontWeight: 300, marginTop: 2 }}>{d.body || 'El texto aparece acá.'}</div></div>
+            <div style={{ flex: 1, minWidth: 0 }}><div className="between"><b style={{ fontSize: 14 }}>{(d.title || 'Título del aviso').replaceAll('{nombre}', 'Cami')}</b><span className="muted" style={{ fontSize: 12 }}>ahora</span></div><div style={{ fontSize: 14, fontWeight: 300, marginTop: 2 }}>{(d.body || 'El texto aparece acá.').replaceAll('{nombre}', 'Cami')}</div></div>
           </div>
           <p className="muted" style={{ fontSize: 13, marginTop: 14, lineHeight: 1.45 }}>
-            {d.trigger === 'alta' ? 'Le llega una sola vez a cada persona. Si a esa hora no tiene los avisos activados, le llega cuando los active, dentro de los primeros 3 días.'
+            {d.trigger.startsWith('podio') ? `Le llega cada vez que ${d.trigger === 'podio_sube' ? 'entra al' : 'sale del'} top 3, como máximo un aviso del podio por día (si vuelve a cambiar ese día, se actualiza en Novedades sin otro aviso). Queda siempre en Novedades; el push, a quien tiene los avisos activados.`
+              : d.trigger === 'alta' ? 'Le llega una sola vez a cada persona. Si a esa hora no tiene los avisos activados, le llega cuando los active, dentro de los primeros 3 días.'
               : d.trigger === 'inactivo' ? 'Le llega una vez por cada vez que deja de entrar. Si vuelve y otra vez deja, le vuelve a llegar.'
               : 'Sale en la primera revisión después de esa hora, a quienes tengan los avisos activados.'} Las reglas se revisan cada 15 minutos y se mandan solo si están prendidas.
           </p>

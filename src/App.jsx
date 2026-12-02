@@ -171,6 +171,7 @@ export default function App() {
   useEffect(() => { if (profile?.id) reportDevice() }, [profile?.id])
   const [refs, setRefs] = useState([])
   const [saveRewards, setSaveRewards] = useState([])
+  const [avisos, setAvisos] = useState([])
   useEffect(() => {
     if (!profile?.id) return
     const ref = localStorage.getItem('teca.ref') || (isNew(profile) && !localStorage.getItem(`teca.refmeta.${profile.id}`) ? session?.user?.user_metadata?.ref : null)
@@ -180,6 +181,8 @@ export default function App() {
     }
     sb.from('save_rewards').select('*').eq('owner_id', profile.id).order('created_at', { ascending: false }).limit(30).then(({ data }) => setSaveRewards(Array.isArray(data) ? data : []))
     sb.from('referrals').select('*').eq('inviter', profile.id).order('created_at', { ascending: false }).then(({ data }) => setRefs(Array.isArray(data) ? data : []))
+    // Avisos automáticos que quedan en Novedades (por ahora, los del podio: supabase/42_podio.sql)
+    sb.from('avisos').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(20).then(({ data }) => setAvisos(Array.isArray(data) ? data : []))
   }, [profile?.id])
   // Tutorial del regalo: las cuentas que ya existían lo ven al abrir la app; las nuevas, al cargar su primer título
   const giftPending = !!profile && !(profile.tour_seen || []).includes(GIFT_SEEN) && items.length > 0 && decos.some((d) => isGift(d.kind))
@@ -272,10 +275,10 @@ export default function App() {
   // Si la columna no está en la base todavía, queda el respaldo del navegador (teca.novvistas.<uid>)
   const lastSeen = Math.max(new Date(profile?.novedades_vistas || profile?.created_at || 0).getTime(), Number(uid ? localStorage.getItem(`teca.novvistas.${uid}`) || 0 : 0))
   const sinVer = (x) => new Date(x.created_at).getTime() > lastSeen
-  const hasNews = incoming.length > 0 || feed.some(sinVer) || saveRewards.some(sinVer) || refs.some(sinVer)
+  const hasNews = incoming.length > 0 || feed.some(sinVer) || saveRewards.some(sinVer) || refs.some(sinVer) || avisos.some(sinVer)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
