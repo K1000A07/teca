@@ -14,6 +14,7 @@ import { AdminApp } from './screens/Admin.jsx'
 import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
 import { saveOrigin } from './origin.js'
 import { reportDevice } from './device.js'
+import { AperturaAd, adsFor, pick as pickAd } from './ads.jsx'
 import { Shop } from './screens/Arrange.jsx'
 import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
 import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
@@ -50,6 +51,22 @@ export default function App() {
   const [entered, setEntered] = useState(null)
   const [intro, setIntro] = useState(true)
   const [session, setSession] = useState(undefined)
+  // Pantalla de apertura de marcas (panel › Publicidad): se busca apenas hay sesión y, mientras tanto, sigue la portada
+  // (como mucho 2,5 s). Aparece entre la portada y la biblioteca cada vez que se abre la app, sin importar los tutoriales.
+  const [aperturaAd, setAperturaAd] = useState(undefined)
+  useEffect(() => {
+    if (!session) { if (session === null) setAperturaAd(null); return }
+    if (location.pathname.startsWith('/admin')) { setAperturaAd(null); return }
+    let done = false
+    const finish = (ad) => { if (done) return; done = true; clearTimeout(t); setAperturaAd(ad) }
+    const t = setTimeout(() => finish(null), 2500)
+    adsFor('apertura').then((l) => {
+      if (!l.length) return finish(null)
+      const ad = pickAd(l), img = new Image()
+      img.onload = () => finish(ad); img.onerror = () => finish(null); img.src = ad.image_url
+    })
+    return () => { done = true; clearTimeout(t) }
+  }, [!!session])
   const [profile, setProfile] = useState(undefined)
   const [items, setItems] = useState([])
   const [friendships, setFriendships] = useState([])
@@ -291,7 +308,7 @@ export default function App() {
   const isAdminPage = location.pathname.startsWith('/admin')
   if (isAdminPage && session !== undefined && !(session && profile === undefined)) return session ? <><AdminApp session={session} profile={profile} say={say} /><Toast msg={toast} /></> : <div className="app"><Login say={say} /><Toast msg={toast} /></div>
   if (landingOK) return <Landing onEnter={(m) => location.assign('/app' + (m ? '?m=' + m : ''))} />
-  if (intro || session === undefined || (session && profile === undefined)) return <Intro />
+  if (intro || session === undefined || (session && profile === undefined) || (session && aperturaAd === undefined)) return <Intro />
   if (!session) return <div className="app"><Login say={say} initialMode={enterMode === 'in' || enterMode === 'up' ? enterMode : entered} /><Toast msg={toast} /></div>
   if (!profile) return <div className="app"><ProfileSetup ctx={ctx} /><Toast msg={toast} /></div>
 
@@ -318,6 +335,7 @@ export default function App() {
       {desafioV && desafio && <DesafioVentana ctx={ctx} onLater={desafioVSeen} onJoin={() => { desafioVSeen(); anotarme(ctx) }} />}
       {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
+      {aperturaAd && <AperturaAd ad={aperturaAd} onDone={() => setAperturaAd(null)} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />
     </div>

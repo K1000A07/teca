@@ -4,6 +4,7 @@ import { useImpression } from '../track.js'
 import { Coin, Cover, Icon, Sheet, Stars } from '../ui.jsx'
 import { buzz, confetti } from '../fx.js'
 import { DesafioSumaste, fase } from './Desafio.jsx'
+import { AdSlot } from '../ads.jsx'
 import { GENRES, KINDS, KIND_ORDER, PLATFORMS, coinsFor, genreList, searchTitles } from '../lib.js'
 
 async function shrinkKeep(file, max) {
@@ -50,6 +51,7 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
   const [searching, setSearching] = useState(false)
   const [done, setDone] = useState(null)
   useImpression('sumaste', ctx.uid, !!done)
+  useImpression('buscador', ctx.uid, !done && !edit)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
 
   useEffect(() => {
@@ -98,6 +100,7 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
         <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.coins + extra} tecoins!</h2>
         <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu {KINDS[done.kind].teca}<span className="serif">teca</span>.{extra > 0 && <><br />{done.coins} por cargarl{done.kind === 'movie' ? 'a' : 'o'} y {extra} por el desafío.</>}</p>
         {desafioUp && <DesafioSumaste up={desafioUp} />}
+        <AdSlot place="sumaste" style={{ marginTop: 18 }} />
         <div style={{ marginTop: 22 }}><button className="btn" onClick={onClose}>Ver mi {KINDS[done.kind].teca}teca</button></div>
       </div>
     </Sheet>
@@ -137,6 +140,7 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
           )}
         </div>
       </div>
+      {!edit && !picked && !sugs.length && <AdSlot place="buscador" style={{ marginTop: 16 }} />}
 
       {kind === 'book' && (<>
         <Light>¿Cómo lo leíste?</Light>

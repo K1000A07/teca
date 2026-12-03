@@ -5,7 +5,7 @@ import { KINDS, timeAgo } from '../lib.js'
 import { GiftsPanel } from './Profile.jsx'
 import { Review } from './Detail.jsx'
 import { BudgetPanel, DocsPanel } from './Work.jsx'
-import { ImpressionsPanel } from './Impressions.jsx'
+import { AdsPanel } from './Ads.jsx'
 import { MetasPanel } from './Metas.jsx'
 import { MessagesPanel } from './Messages.jsx'
 import { AutoPanel } from './AutoPush.jsx'
@@ -15,7 +15,7 @@ const DAY = 864e5
 // Qué función puede ver cada persona del equipo (la fundadora tiene todas)
 export const PERMS = [
   ['usuarios', 'Usuarios y actividad', 'Resumen, lista de personas con su mail y lo que cargan, edad y lugar'],
-  ['impresiones', 'Impresiones', 'Cuántas veces se ve cada pantalla con publicidad'],
+  ['impresiones', 'Publicidad', 'Cargar avisos de marcas, sus estadísticas y las impresiones por pantalla'],
   ['avisos', 'Notificaciones', 'Mandar avisos al celu de todas las personas'],
   ['regalos', 'Links de regalo', 'Crear y ver links de regalo'],
   ['presupuesto', 'Presupuesto', 'Inversión estimada y gastos'],
@@ -253,7 +253,7 @@ export function AdminApp({ session, profile, say }) {
   // Dos mundos: la app (lo que pasa adentro de teca) y el tablero de trabajo (lo que hacés vos)
   const NEED = { resumen: 'usuarios', metas: 'usuarios', usuarios: 'usuarios', actividad: 'usuarios', impresiones: 'impresiones', avisos: 'avisos', links: 'regalos', presupuesto: 'presupuesto', docs: 'docs', mensajes: 'mensajes' }
   const GROUPS = {
-    app: [['resumen', 'Resumen'], ['metas', 'Metas'], ['usuarios', 'Usuarios'], ['actividad', 'Actividad'], ['impresiones', 'Impresiones'], ['mensajes', 'Mensajes'], ['avisos', 'Notificaciones'], ['links', 'Links de regalo']].filter(([k]) => can(NEED[k])),
+    app: [['resumen', 'Resumen'], ['metas', 'Metas'], ['usuarios', 'Usuarios'], ['actividad', 'Actividad'], ['impresiones', 'Publicidad'], ['mensajes', 'Mensajes'], ['avisos', 'Notificaciones'], ['links', 'Links de regalo']].filter(([k]) => can(NEED[k])),
     work: [['presupuesto', 'Presupuesto'], ['docs', 'Documentos']].filter(([k]) => can(NEED[k])),
   }
   const firstTab = GROUPS.app[0]?.[0] || GROUPS.work[0]?.[0]
@@ -276,7 +276,7 @@ export function AdminApp({ session, profile, say }) {
       </div>
       <nav className="row" style={{ gap: 4, padding: '14px 0 22px', flexWrap: 'wrap', borderBottom: '1.5px solid rgba(20,18,16,.12)', marginBottom: 24 }}>{T.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ border: 0, background: 'none', padding: '8px 12px', fontWeight: tab === k ? 800 : 300, fontSize: 15, cursor: 'pointer', color: 'var(--ink)', boxShadow: tab === k ? 'inset 0 -3px 0 var(--ink)' : 'none' }}>{l}</button>)}</nav>
 
-      {tab === 'mensajes' ? <MessagesPanel users={users} say={say} /> : tab === 'presupuesto' ? <BudgetPanel say={say} /> : tab === 'docs' ? <DocsPanel say={say} /> : tab === 'impresiones' ? <ImpressionsPanel say={say} /> : tab === 'avisos' ? <PushPanel session={session} say={say} /> : tab === 'metas' ? <MetasPanel users={users} /> : (!users || !items) && tab !== 'links' ? <p className="body muted">Cargando…</p> : tab === 'resumen' ? (<>
+      {tab === 'mensajes' ? <MessagesPanel users={users} say={say} /> : tab === 'presupuesto' ? <BudgetPanel say={say} /> : tab === 'docs' ? <DocsPanel say={say} /> : tab === 'impresiones' ? <AdsPanel say={say} /> : tab === 'avisos' ? <PushPanel session={session} say={say} /> : tab === 'metas' ? <MetasPanel users={users} /> : (!users || !items) && tab !== 'links' ? <p className="body muted">Cargando…</p> : tab === 'resumen' ? (<>
         <div className="admin-grid">
           <Stat n={users.length} label="Personas" sub={`${users.filter((u) => new Date(u.signed_up) > week).length} se sumaron esta semana`} bg="#E6F04A" />
           <Stat n={items.length} label="Títulos cargados" sub={`${items.filter((i) => new Date(i.created_at) > week).length} esta semana`} bg="#A9C6F2" />
