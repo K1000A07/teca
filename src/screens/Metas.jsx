@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase.js'
+import { fetchAllRows } from '../lib.js'
 
 const DAY = 864e5
 
@@ -59,7 +60,7 @@ function estado(valor, m) {
 export function MetasPanel({ users }) {
   const [items, setItems] = useState(null)
   useEffect(() => {
-    sb.from('items').select('user_id,created_at').limit(5000).then(({ data }) => setItems(data || []))
+    fetchAllRows((a, b) => sb.from('items').select('id,user_id,created_at').order('id').range(a, b)).then(setItems)
   }, [])
   const valores = useMemo(() => (users && items ? calcularMetas(users, items) : null), [users, items])
 

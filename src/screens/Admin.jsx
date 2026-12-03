@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Avatar, Coin, Cover, Stars } from '../ui.jsx'
-import { KINDS, timeAgo } from '../lib.js'
+import { KINDS, timeAgo, fetchAllRows } from '../lib.js'
 import { GiftsPanel } from './Profile.jsx'
 import { Review } from './Detail.jsx'
 import { BudgetPanel, DocsPanel } from './Work.jsx'
@@ -216,6 +216,8 @@ export function AdminApp({ session, profile, say }) {
   const [tab, setTab] = useState('resumen')
   const [users, setUsers] = useState(null)
   const [items, setItems] = useState(null)
+  const [totalItems, setTotalItems] = useState(null)
+  const [recent, setRecent] = useState(null)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
   const [kind, setKind] = useState('all')
@@ -234,6 +236,10 @@ export function AdminApp({ session, profile, say }) {
     if (!access || !can('usuarios')) return
     loadUsers()
     sb.from('items').select('*').order('created_at', { ascending: false }).limit(500).then(({ data }) => setItems(data || []))
+    // Conteos sin tope: total exacto y todos los títulos de los últimos 14 días (los 500 de arriba son solo para las listas)
+    sb.from('items').select('id', { count: 'exact', head: true }).then(({ count }) => setTotalItems(count ?? null))
+    const since = new Date(Date.now() - 15 * DAY).toISOString()
+    fetchAllRows((a, b) => sb.from('items').select('id,created_at').gte('created_at', since).order('created_at', { ascending: false }).order('id').range(a, b)).then(setRecent)
   }, [access])
   const byId = useMemo(() => Object.fromEntries((users || []).map((u) => [u.id, u])), [users])
 
@@ -279,11 +285,11 @@ export function AdminApp({ session, profile, say }) {
       {tab === 'mensajes' ? <MessagesPanel users={users} say={say} /> : tab === 'presupuesto' ? <BudgetPanel say={say} /> : tab === 'docs' ? <DocsPanel say={say} /> : tab === 'impresiones' ? <AdsPanel say={say} /> : tab === 'avisos' ? <PushPanel session={session} say={say} /> : tab === 'metas' ? <MetasPanel users={users} /> : (!users || !items) && tab !== 'links' ? <p className="body muted">Cargando…</p> : tab === 'resumen' ? (<>
         <div className="admin-grid">
           <Stat n={users.length} label="Personas" sub={`${users.filter((u) => new Date(u.signed_up) > week).length} se sumaron esta semana`} bg="#E6F04A" />
-          <Stat n={items.length} label="Títulos cargados" sub={`${items.filter((i) => new Date(i.created_at) > week).length} esta semana`} bg="#A9C6F2" />
+          <Stat n={totalItems ?? items.length} label="Títulos cargados" sub={`${(recent || items).filter((i) => new Date(i.created_at) > week).length} esta semana`} bg="#A9C6F2" />
           <Stat n={users.filter((u) => u.last_seen && new Date(u.last_seen) > week).length} label="Activos" sub="entraron en los últimos 7 días" />
           <Stat n={users.filter((u) => ['regalo', 'invitacion'].includes(origOf(u))).length} label="Invitados" sub="entraron con un link de regalo o de invitación" bg="#E3EDFB" />
         </div>
-        <div className="admin-two" style={{ marginTop: 18 }}><Bars items={items} /><Origins users={users} /></div>
+        <div className="admin-two" style={{ marginTop: 18 }}><Bars items={recent || items} /><Origins users={users} /></div>
         <PushCards users={users} />
         <div className="admin-two" style={{ marginTop: 18 }}>
           <div className="card" style={{ padding: 20 }}>

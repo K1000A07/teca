@@ -178,3 +178,16 @@ export function dustInfo(lastVisit) {
   return { level: 0, days: Math.floor(d) }
 }
 export const plantState = (wateredAt) => { const d = days(wateredAt); return d >= 30 ? 'dry' : d >= 14 ? 'wilted' : 'ok' }
+
+// Trae todas las filas de una consulta de Supabase de a 1000 (el máximo que devuelve por pedido).
+// make(from, to) tiene que devolver la consulta con .range(from, to) y un orden fijo.
+export async function fetchAllRows(make, max = 200000) {
+  const out = []
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await make(from, from + 999)
+    if (error || !data) break
+    out.push(...data)
+    if (data.length < 1000) break
+  }
+  return out
+}

@@ -1,5 +1,6 @@
--- TODO EN UNO · decoraciones, lugar libre, catálogo, teca principal, premio por guardar, panel de trabajo, impresiones y edad/lugar
--- Se puede correr aunque ya hayas corrido alguno de estos antes.
+-- TODO EN UNO · del 11 al 43: decoraciones, catálogo, panel, origen de cada cuenta, avisos automáticos, importar, ranking, podio y publicidad
+-- Se puede correr aunque ya hayas corrido alguno de estos antes. El 40 (desafíos) va aparte: está en supabase/40_desafios.sql.
+-- Después del 33 hay que cargar una sola vez la clave del reloj de avisos (ver "Clave del reloj" más abajo).
 
 -- ===== 11_decoraciones =====
 -- 11 · Librería completa de decoraciones (plantas, velas, gatos, tazas, objetos, cuadros)
