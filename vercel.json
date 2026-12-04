@@ -6,11 +6,11 @@
     },
     {
       "source": "/regalo/:code",
-      "destination": "/api/invite?code=:code"
+      "destination": "/api/links?tipo=regalo&code=:code"
     },
     {
       "source": "/r/:u",
-      "destination": "/api/ref?u=:u"
+      "destination": "/api/links?tipo=ref&u=:u"
     },
     {
       "source": "/((?!api/|assets/|icons/|.*\\..*).*)",

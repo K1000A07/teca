@@ -95,7 +95,7 @@ export async function searchTitles(kind, q, author = '', year = null) {
       catalog(q, author).catch(() => []),
       googleBooks(q, author, true, many).catch(() => []),
       googleBooks(q, author, false, many).catch(() => []),
-      fetch(`/api/books?q=${encodeURIComponent(q)}&author=${encodeURIComponent(author)}`).then((r) => (r.ok ? r.json() : [])).then((l) => (Array.isArray(l) ? l.map(({ categories, ...b }) => ({ ...b, genres: genresFromText(categories || []) })) : [])).catch(() => []),
+      fetch(`/api/search?tipo=libros&q=${encodeURIComponent(q)}&author=${encodeURIComponent(author)}`).then((r) => (r.ok ? r.json() : [])).then((l) => (Array.isArray(l) ? l.map(({ categories, ...b }) => ({ ...b, genres: genresFromText(categories || []) })) : [])).catch(() => []),
     ])
     const es = [...gEs, ...server.filter((r) => r.lang === 'es'), ...gAll.filter((r) => r.lang === 'es')]
     const rest = [...server.filter((r) => r.lang !== 'es'), ...gAll.filter((r) => r.lang !== 'es')]

@@ -1,5 +1,5 @@
 // Mail que le llega a la persona cuando su mensaje de "Escribinos" se marca como resuelto
-// (solo si en el panel se tilda "Avisarle por mail"). Lo usa api/contacto-resuelto.js.
+// (solo si en el panel se tilda "Avisarle por mail"). Lo usa api/contacto.js (?tipo=resuelto).
 // Vercel no publica como ruta los archivos de /api que empiezan con _.
 // La palabra teca va siempre en Instrument Serif itálica
 const T = (size) => `<span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;letter-spacing:0;${size ? `font-size:${size};` : ''}">teca</span>`

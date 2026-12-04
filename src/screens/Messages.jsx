@@ -76,7 +76,7 @@ function Detalle({ m, u, onClose, onBig, setEstado, say }) {
     let extra = {}
     if (avisar) {
       const token = (await sb.auth.getSession()).data.session?.access_token
-      const r = await fetch('/api/contacto-resuelto', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ id: m.id }) }).then((x) => x.json()).catch(() => ({}))
+      const r = await fetch('/api/contacto?tipo=resuelto', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ id: m.id }) }).then((x) => x.json()).catch(() => ({}))
       if (r.ok) { extra = { notified_at: new Date().toISOString() }; say?.('Listo, le llegó el mail') }
       else say?.(`No se mandó el mail${r.motivo ? `: ${r.motivo}` : ''}. Quedó como resuelto igual.`)
     }
