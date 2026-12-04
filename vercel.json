@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/desafio-reporte",
+      "destination": "/api/push-auto?tipo=reporte"
+    },
+    {
       "source": "/regalo/:code",
       "destination": "/api/invite?code=:code"
     },
