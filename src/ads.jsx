@@ -39,7 +39,7 @@ function open(ad, place) {
 }
 
 // Cuenta una vista cuando el aviso está al menos 1 segundo en pantalla (la mitad visible) y cuánto tiempo estuvo
-function useViewTracking(ref, ad, place) {
+export function useViewTracking(ref, ad, place) {
   useEffect(() => {
     const el = ref.current
     if (!el || !ad) return
@@ -95,3 +95,15 @@ export function AperturaAd({ ad, onDone }) {
     </div>
   )
 }
+
+// Desafíos medidos como un aviso propio (formato 'desafio', supabase/44_desafio_medicion.sql)
+const desafioAds = {}
+export function useDesafioAd(desafioId) {
+  const [ad, setAd] = useState(desafioAds[desafioId] || null)
+  useEffect(() => {
+    if (!desafioId || desafioAds[desafioId]) return
+    sb.rpc('desafio_ad_id', { p_desafio: desafioId }).then(({ data }) => { if (data) { desafioAds[desafioId] = { id: data }; setAd(desafioAds[desafioId]) } }, () => {})
+  }, [desafioId])
+  return ad
+}
+export function logAdClick(ad, place) { if (ad) log(ad, 'click', place) }

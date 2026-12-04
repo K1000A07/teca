@@ -1,11 +1,12 @@
 // Desafíos con fecha (el primero: "Finde largo en teca").
 // La base decide quién lo ve (supabase/40_desafios.sql: 'yo' o 'todos'), marca los días y da los tecoins.
 // Acá: tarjeta en Conecta, pantalla del desafío, ventana al abrir, avance al cargar un título y festejo al completarlo.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Avatar, Coin, Icon, Sheet } from '../ui.jsx'
 import { NovedadVentana } from './Novedad.jsx'
 import { confetti, buzz } from '../fx.js'
+import { useDesafioAd, useViewTracking, logAdClick } from '../ads.jsx'
 
 const TZ = 'America/Argentina/Buenos_Aires'
 const DAY = 864e5
@@ -149,17 +150,19 @@ export async function anotarme(ctx) {
 // ----- Tarjeta en Conecta -----
 export function DesafioCard({ ctx }) {
   const d = ctx.desafio
+  const ad = useDesafioAd(d?.id), ref = useRef(null)
+  useViewTracking(ref, d && ad, 'desafio_tarjeta')
   if (!d) return null
   const f = fase(d), m = d.mio
   if (f === 'fin' && !m) return null
-  const open = (e) => { e?.stopPropagation(); ctx.go('desafio') }
+  const open = (e) => { e?.stopPropagation(); logAdClick(ad, 'desafio_tarjeta'); ctx.go('desafio') }
   const box = { margin: '0 20px', borderRadius: 22, overflow: 'hidden', boxShadow: 'inset 0 0 0 1.5px var(--ink)', background: '#fff', cursor: 'pointer' }
   // Toda la tarjeta abre el desafío (además del botón)
   const tap = { onClick: open, role: 'link', tabIndex: 0, 'aria-label': `Ver el desafío ${d.titulo}`, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e) } } }
   const head = <div style={{ padding: '14px 20px 10px' }}><h2 className="h" style={{ fontSize: 26 }}>Desafíos</h2></div>
   if (!m) return (<>
     {head}
-    <div style={box} {...tap}>
+    <div ref={ref} style={box} {...tap}>
       <Banner d={d} lugar="card"><div style={{ position: 'absolute', top: 14, left: 14 }}><Pill>{f === 'antes' ? `Empieza ${empiezaTexto(d)}` : quedanDias(d)}</Pill></div><div style={{ position: 'absolute', top: 14, right: 14 }}><Pill dark>hasta 250 tecoins</Pill></div></Banner>
       <div style={{ padding: '14px 16px 16px' }}>
         <div className="light">Desafío · fin de semana largo</div>
@@ -178,7 +181,7 @@ export function DesafioCard({ ctx }) {
   const texto = f === 'antes' ? 'Lo que cargues desde el sábado suma solo.' : m.pct === 100 ? `Ganaste los ${m.coins} tecoins.` : f === 'fin' ? `Llegaste al ${m.pct}% y ganaste ${m.coins} tecoins.` : faltan(d)
   return (<>
     {head}
-    <div style={box} {...tap}>
+    <div ref={ref} style={box} {...tap}>
       {tieneBanner(d) ? <>
         <Banner d={d} lugar="anotada"><div style={{ position: 'absolute', top: 14, left: 16 }}><Pill>{pill}</Pill></div></Banner>
         <div style={{ padding: '14px 16px 0', fontWeight: 300, fontSize: 14 }}>{sub}</div>
@@ -264,6 +267,8 @@ function Ranking({ ctx, d }) {
 export function DesafioScreen({ ctx }) {
   const d = ctx.desafio
   useEffect(() => { ctx.loadDesafio() }, [])
+  const ad = useDesafioAd(d?.id), ref = useRef(null)
+  useViewTracking(ref, d && ad, 'desafio_pantalla')
   if (!d) return (
     <div><div className="pad" style={{ paddingTop: 22 }}><button className="iconbtn" aria-label="Volver" onClick={ctx.back}><Icon n="back" s={20} w={2} /></button></div><p className="pad body muted" style={{ marginTop: 20 }}>No hay ningún desafío ahora.</p></div>
   )
@@ -273,7 +278,7 @@ export function DesafioScreen({ ctx }) {
 
   if (!m || f === 'antes') return (
     <div style={{ paddingBottom: 30 }}>
-      <Banner d={d} lugar="detalle">{back}</Banner>
+      <div ref={ref}><Banner d={d} lugar="detalle">{back}</Banner></div>
       <div className="pad" style={{ paddingTop: 18 }}>
         {titulo}
         <div style={{ fontWeight: 300, fontSize: 15, marginTop: 8, lineHeight: 1.35 }}>Terminá un libro o una serie, mirá 3 pelis, sumá a alguien a <T /> y entrá cada día del finde largo.</div>
@@ -301,7 +306,7 @@ export function DesafioScreen({ ctx }) {
               <span style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="check" s={17} w={2.6} c="#E6F04A" /></span>
               <div><div style={{ fontWeight: 800, fontSize: 16, letterSpacing: '-0.02em' }}>Listo, ya te anotaste</div><div style={{ fontWeight: 300, fontSize: 13, marginTop: 2 }}>Lo que cargues desde {empiezaTexto(d)} suma solo.</div></div>
             </div>
-          ) : f !== 'fin' && <button className="btn" onClick={() => anotarme(ctx)}>Participar</button>}
+          ) : f !== 'fin' && <button className="btn" onClick={() => { logAdClick(ad, 'desafio_pantalla'); anotarme(ctx) }}>Participar</button>}
         </div>
       </div>
     </div>
@@ -357,12 +362,14 @@ export function DesafioScreen({ ctx }) {
 // ----- Ventana al abrir la app -----
 export function DesafioVentana({ ctx, onLater, onJoin }) {
   const d = ctx.desafio
+  const ad = useDesafioAd(d?.id), ref = useRef(null)
+  useViewTracking(ref, ad, 'desafio_ventana')
   return (
     <NovedadVentana
-      media={<div style={{ width: '100%', height: '100%', borderRadius: 18, overflow: 'hidden' }}><Banner d={d} lugar="ventana" /></div>}
+      media={<div ref={ref} style={{ width: '100%', height: '100%', borderRadius: 18, overflow: 'hidden' }}><Banner d={d} lugar="ventana" /></div>}
       title={<Titulo d={d} />} label={d.titulo}
       text={<>Del {rangoTexto(d).toLowerCase()}: terminá un libro o una serie, mirá 3 pelis y sumá a alguien a <T />. Ganás hasta 250 tecoins.{fase(d) === 'antes' && <><br /><b style={{ fontWeight: 800 }}>Anotate desde hoy. Los títulos cuentan desde el sábado.</b></>}</>}
-      cta="Participar" onCta={onJoin} onLater={onLater} />
+      cta="Participar" onCta={() => { logAdClick(ad, 'desafio_ventana'); onJoin() }} onLater={onLater} />
   )
 }
 

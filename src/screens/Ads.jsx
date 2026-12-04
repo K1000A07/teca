@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { ImpressionsPanel } from './Impressions.jsx'
 import { adUrl } from '../ads.jsx'
+import { reporteHtml } from '../desafioReporte.js'
 
 // Panel › Publicidad: Avisos (cargar y programar), Estadísticas (reporte por aviso) y Pantallas (impresiones por pantalla).
 // Base: supabase/43_publicidad.sql. Formatos del documento "teca — Espacios publicitarios".
@@ -21,9 +22,10 @@ export const FORMATS = {
     ['logo', 'Logo de la marca · 112 × 112', 'image'], ['etiqueta', 'Etiqueta', 'text', 'Solo jueves'], ['titulo', 'Título', 'text', '2x1 en entradas de cine'],
     ['precio', 'Precio en tecoins', 'number', '60'], ['condiciones', 'Condiciones', 'textarea', 'Válido de lunes a jueves. No acumulable.'], ['codigo', 'Código para canjear', 'text', 'Uno fijo o se generan solos'],
     ['stock', 'Cuántos hay', 'number', 'Sin límite'], ['vence', 'Vence', 'datetime']] },
+  desafio: { n: 'DS', internal: true, label: 'Desafío', sub: 'Propio de teca. Se mide solo: ventana, tarjeta y pantalla del desafío.', places: ['desafio_ventana', 'desafio_tarjeta', 'desafio_pantalla'] },
   conseguilo: { n: '08', soon: true, label: '«Conseguilo en…»', sub: 'Ficha de cada título. Necesita integrar el catálogo de la marca.', places: ['detalle'], fields: [['logo', 'Logo de la tienda', 'image'], ['tienda', 'Nombre de la tienda', 'text', 'Librería Brisa'], ['precio', 'Precio (texto)', 'text', '$ precio']] },
 }
-const PLACE_LABEL = { apertura: 'Apertura', sumaste: 'Hoja de carga', tecoins: 'Tecoins', buscador: 'Buscador', descubri: 'Descubrí', eventos: 'Eventos', beneficios: 'Beneficios', detalle: 'Ficha del título' }
+const PLACE_LABEL = { desafio_ventana: 'Ventana del desafío', desafio_tarjeta: 'Tarjeta en Conecta', desafio_pantalla: 'Pantalla del desafío', apertura: 'Apertura', sumaste: 'Hoja de carga', tecoins: 'Tecoins', buscador: 'Buscador', descubri: 'Descubrí', eventos: 'Eventos', beneficios: 'Beneficios', detalle: 'Ficha del título' }
 const num = (n, d = 0) => Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: d, minimumFractionDigits: d })
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : '')
 const toLocal = (iso) => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16) }
@@ -32,10 +34,10 @@ const fromLocal = (v) => (v ? new Date(v).toISOString() : null)
 export function adState(a) {
   const now = Date.now()
   if (FORMATS[a.format]?.soon) return ['Próximamente', '#141210', 'var(--lim)']
-  if (a.paused) return ['Pausado', '#E6E2DA', 'var(--ink)']
+  if (a.paused && !FORMATS[a.format]?.internal) return ['Pausado', '#E6E2DA', 'var(--ink)']
   if (a.ends_at && new Date(a.ends_at) <= now) return ['Terminado', '#E6E2DA', 'var(--gris)']
   if (a.starts_at && new Date(a.starts_at) > now) return ['Programado', 'var(--cel)', 'var(--ink)']
-  if (!a.image_url) return ['Falta la imagen', '#F6D5D5', 'var(--ink)']
+  if (!a.image_url && !FORMATS[a.format]?.internal) return ['Falta la imagen', '#F6D5D5', 'var(--ink)']
   return ['Activo', 'var(--lim)', 'var(--ink)']
 }
 const Chip = ({ s }) => <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.04em', borderRadius: 99, padding: '3px 9px', background: s[1], color: s[2], whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{s[0]}</span>
@@ -78,7 +80,7 @@ function AdsList({ say, onStats }) {
         {!ads.length && <p className="body" style={{ marginBottom: 14 }}>Todavía no hay avisos. Cargá el primero.</p>}
         {ads.map((a) => { const st = adState(a), s = sum[a.id], F = FORMATS[a.format]; return (
           <button key={a.id} onClick={() => setEdit(a)} style={{ display: 'grid', gridTemplateColumns: '84px minmax(0,1fr)', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', border: 0, background: '#fff', borderRadius: 18, padding: 12, marginBottom: 10, cursor: 'pointer', boxShadow: edit?.id === a.id ? 'inset 0 0 0 2px var(--ink)' : 'inset 0 0 0 1.5px #E6E2DA', opacity: st[0] === 'Terminado' ? 0.6 : 1 }}>
-            <div style={{ height: 52, borderRadius: 10, background: 'var(--cell)', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>{(a.image_url || a.data?.logo) ? <img src={a.image_url || a.data.logo} alt="" style={{ width: '100%', height: '100%', objectFit: a.image_url ? 'cover' : 'contain' }} /> : <span className="light" style={{ fontSize: 9 }}>{F?.n}</span>}</div>
+            <div style={{ height: 52, borderRadius: 10, background: 'var(--cell)', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>{(a.image_url || a.data?.logo) ? <img src={a.image_url || a.data.logo} alt="" style={{ width: '100%', height: '100%', objectFit: a.image_url ? 'cover' : 'contain' }} /> : <span style={{ fontWeight: 800, fontSize: 11 }}>{F?.internal ? 'Desafío' : F?.n}</span>}</div>
             <div style={{ minWidth: 0 }}>
               <div className="between" style={{ gap: 8 }}><b style={{ fontSize: 15, letterSpacing: '-0.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.brand || 'Sin marca'}</b><Chip s={st} /></div>
               <div style={{ fontSize: 12.5, fontWeight: 300, color: 'var(--gris)' }}>{F?.label}{a.starts_at || a.ends_at ? ` · ${fmtDate(a.starts_at) || 'ya'} al ${fmtDate(a.ends_at) || 'sin fin'}` : ''}</div>
@@ -108,7 +110,7 @@ function FormatPicker({ onPick, onCancel }) {
       <div className="between"><h2 className="h" style={{ fontSize: 28 }}>¿Qué querés programar?</h2><button className="linkbtn" onClick={onCancel}>Cancelar</button></div>
       <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Los que dicen Próximamente se cargan y programan igual, pero no se ven en la app hasta que el espacio esté listo.</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 14, marginTop: 18 }}>
-        {Object.entries(FORMATS).map(([k, F]) => (
+        {Object.entries(FORMATS).filter(([, F]) => !F.internal).map(([k, F]) => (
           <button key={k} onClick={() => onPick(k)} style={{ position: 'relative', textAlign: 'left', border: 0, background: '#fff', borderRadius: 20, padding: 16, cursor: 'pointer', boxShadow: 'inset 0 0 0 1.5px #E6E2DA' }}>
             {F.soon && <span style={{ position: 'absolute', top: 22, left: 22, background: '#141210', color: 'var(--lim)', borderRadius: 99, padding: '3px 8px', fontSize: 9, fontWeight: 800, letterSpacing: '.08em', zIndex: 1 }}>PRÓXIMAMENTE</span>}
             <div style={{ height: 116, borderRadius: 14, background: '#F4F6FA', display: 'grid', placeItems: 'center', marginBottom: 12 }}><Mini f={k} /></div>
@@ -162,7 +164,18 @@ function Toggle({ on, onChange, label }) {
   return <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="row" style={{ gap: 8, border: 0, background: 'none', padding: 0, cursor: 'pointer', alignItems: 'center', fontWeight: 800, fontSize: 13.5 }}>{label}<span style={{ width: 42, height: 24, borderRadius: 99, position: 'relative', background: on ? 'var(--ink)' : 'rgba(20,18,16,.15)' }}><span style={{ position: 'absolute', top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: '50%', background: on ? 'var(--lim)' : '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transition: 'left .15s' }} /></span></button>
 }
 
-function AdEditor({ ad, ads, say, onSaved, onClose, onStats }) {
+function AdEditor(props) { return FORMATS[props.ad.format]?.internal ? <DesafioInfo {...props} /> : <AdForm {...props} /> }
+function DesafioInfo({ ad, onClose, onStats }) {
+  return (
+    <div style={{ maxWidth: 520 }}>
+      <div className="row" style={{ gap: 10, alignItems: 'center' }}><Code c={ad.code} /><b style={{ fontSize: 17, letterSpacing: '-0.02em' }}>Desafío · {ad.campaign}</b><Chip s={adState(ad)} /></div>
+      <p className="body" style={{ marginTop: 14 }}>Se mide solo, como un aviso pautado: quiénes vieron la ventana, la tarjeta en Conecta y la pantalla del desafío, quiénes tocaron y quiénes se anotaron y lo completaron. Las fechas, los textos y a quién se muestra se cambian en <b>supabase/40_desafios.sql</b>.</p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Del {new Date(ad.starts_at).toLocaleDateString('es-AR')} al {new Date(new Date(ad.ends_at) - 1000).toLocaleDateString('es-AR')}. Al terminar llega el reporte por mail.</p>
+      <div className="row" style={{ gap: 16, marginTop: 18 }}><button className="btn" style={{ width: 'auto', padding: '12px 22px' }} onClick={() => onStats(ad.id)}>Ver estadísticas</button><button className="linkbtn" onClick={onClose}>Cerrar</button></div>
+    </div>
+  )
+}
+function AdForm({ ad, ads, say, onSaved, onClose, onStats }) {
   const [d, setD] = useState({ ...ad, data: { ...(ad.data || {}) } })
   const [busy, setBusy] = useState(false)
   const F = FORMATS[d.format]
@@ -299,6 +312,8 @@ function AdStats({ say, initial }) {
     const from = period === '7' ? new Date(Date.now() - 7 * 864e5) : period === '28' ? new Date(Date.now() - 28 * 864e5) : new Date(ad.starts_at || ad.created_at)
     return { from, to: period === 'campaign' ? to : new Date(Date.now() + 1000) }
   }, [ad?.id, period])
+  const [ds, setDs] = useState(null)
+  useEffect(() => { setDs(null); if (ad?.format === 'desafio') sb.rpc('admin_desafio_stats', { p_desafio: ad.data?.desafio_id }).then(({ data }) => setDs(data || null)) }, [ad?.id])
   useEffect(() => {
     if (!ad || !range) return
     setSt(null)
@@ -317,7 +332,7 @@ function AdStats({ say, initial }) {
   function report() {
     const w = window.open('', '_blank')
     if (!w) return say('Permití las ventanas emergentes para descargar el reporte')
-    w.document.write(reportHtml(ad, st, range, { ctr, freq, enough, pct }))
+    w.document.write(ad.format === 'desafio' && ds ? `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>teca · Reporte ${ad.code}</title></head><body style="margin:24px">${reporteHtml(ds)}</body></html>` : reportHtml(ad, st, range, { ctr, freq, enough, pct }))
     w.document.close()
     setTimeout(() => w.print(), 600)
   }
@@ -368,6 +383,49 @@ function AdStats({ say, initial }) {
           </div>
         </div>
       </>}
+      {ad?.format === 'desafio' && <DesafioBlock s={ds} />}
+    </div>
+  )
+}
+
+// Los números propios del desafío: embudo, retención y atracción (supabase/44_desafio_medicion.sql)
+function DesafioBlock({ s }) {
+  if (!s) return <p className="body muted" style={{ marginTop: 18 }}>Cargando los números del desafío…</p>
+  const p = (a, b) => (b ? Math.round((a / b) * 100) : 0)
+  const base = s.vio_algo || s.anotados || 1
+  const dd = s.dias_dist || {}, dos = (dd['2'] || 0) + (dd['3'] || 0) + (dd['4'] || 0)
+  const vs = (a, b) => (!b ? '' : `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}% vs. días anteriores`)
+  const Bar = ({ l, n, of, bg, sub }) => <div><div className="between" style={{ fontSize: 14 }}><span style={{ fontWeight: 800 }}>{l}</span><span><b>{num(n)}</b>{sub && <span className="muted" style={{ fontSize: 12.5 }}> · {sub}</span>}</span></div><div style={{ height: 10, borderRadius: 99, background: 'var(--cell)', marginTop: 6 }}><div style={{ width: `${Math.min(100, p(n, of))}%`, height: '100%', background: bg || 'var(--cel)', borderRadius: 99 }} /></div></div>
+  const Card = ({ t, children }) => <div className="card" style={{ padding: 20 }}><b style={{ fontSize: 17, letterSpacing: '-0.03em' }}>{t}</b><div style={{ marginTop: 14, display: 'grid', gap: 12 }}>{children}</div></div>
+  const Line = ({ l, v, sub }) => <div className="between" style={{ fontSize: 14, gap: 10 }}><span>{l}{sub && <div className="muted" style={{ fontSize: 12 }}>{sub}</div>}</span><b style={{ fontSize: 16 }}>{v}</b></div>
+  return (
+    <div style={{ marginTop: 22 }}>
+      <div className="between"><h2 className="h" style={{ fontSize: 22 }}>El desafío</h2>{s.quien_lo_ve === 'yo' && <span className="light">visible solo para vos: números de prueba</span>}</div>
+      <div className="admin-two" style={{ marginTop: 12 }}>
+        <Card t="Embudo">
+          <Bar l="Vieron la ventana o la tarjeta" n={s.vio_algo} of={base} bg="var(--cel)" sub={`ventana ${num(s.vio_ventana)} · tarjeta ${num(s.vio_tarjeta)}`} />
+          <Bar l="Tocaron la tarjeta" n={s.toco_tarjeta} of={base} bg="var(--cel)" />
+          <Bar l="Se anotaron" n={s.anotados} of={base} bg="var(--lim)" sub={`${p(s.anotados, base)}% de quienes lo vieron`} />
+          <Bar l="Completaron" n={s.completaron} of={base} bg="var(--ink)" sub={`${p(s.completaron, s.anotados)}% de los anotados`} />
+        </Card>
+        <Card t="Retener">
+          {(s.entraron_por_dia || []).map((x) => <Bar key={x.d} l={`Entraron el ${new Date(x.d + 'T12:00:00-03:00').toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' })}`} n={x.n} of={s.anotados || 1} bg="var(--lim)" sub={`${p(x.n, s.anotados)}%`} />)}
+          <Line l="Volvieron 2 días o más" v={`${num(dos)} · ${p(dos, s.anotados)}%`} sub={`los 4 días: ${num(dd['4'] || 0)}`} />
+          <Line l="Personas que cargaron algo" v={num(s.activos_periodo)} sub={vs(s.activos_periodo, s.activos_antes)} />
+          <Line l="Participantes que volvieron a cargar" v={num(s.recuperados)} sub="no habían cargado nada en los días anteriores" />
+        </Card>
+        <Card t="Atraer">
+          <Line l="Cuentas nuevas en el período" v={num(s.cuentas_nuevas)} sub={vs(s.cuentas_nuevas, s.cuentas_nuevas_antes)} />
+          <Line l="Llegaron con el link de un participante" v={num(s.nuevas_por_participantes)} />
+          <Line l="Participantes que sumaron a alguien" v={`${num(s.invitaron)} · ${p(s.invitaron, s.anotados)}%`} />
+        </Card>
+        <Card t="Títulos y tecoins">
+          <Line l="Títulos cargados en toda la app" v={num(s.titulos_total)} sub={(vs(s.titulos_total, s.titulos_antes) || 'sin datos anteriores') + ' · sin importados'} />
+          <Line l="Cargados por participantes" v={num(s.titulos_participantes)} sub={`${p(s.titulos_participantes, s.titulos_total)}% del total`} />
+          <Line l="Tecoins que dio el desafío" v={num(s.tecoins)} />
+        </Card>
+      </div>
+      <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>Los días cuentan desde que empieza el desafío. "Días anteriores" = la misma cantidad de días justo antes. Al terminar, el reporte llega por mail.</p>
     </div>
   )
 }
