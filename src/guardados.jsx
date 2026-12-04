@@ -188,7 +188,8 @@ export function useAccionesAmigo(ctx) {
   return { tengo, terminado, guardar, terminar }
 }
 
-export function GuardadosAmigoSheet({ ctx, person, data, kind, onClose }) {
+export function GuardadosAmigoSheet({ ctx, person, data, kind: kind0, onClose }) {
+  const [kind, setKind] = useState(kind0)
   const [est, setEst] = useState('quiero')
   const [ver, setVer] = useState(null)
   const a = useAccionesAmigo(ctx)
@@ -205,6 +206,9 @@ export function GuardadosAmigoSheet({ ctx, person, data, kind, onClose }) {
     <Sheet onClose={onClose}>
       <h2 className="h" style={{ fontSize: 24, paddingRight: 40 }}>Guardados de {person.name}</h2>
       {kind !== 'movie' && <div className="seg" style={{ marginTop: 14 }}>{[['quiero', 'Para después'], ['leyendo', progName(kind)]].map(([k, l]) => <button key={k} className={estV === k ? 'on' : ''} onClick={() => setEst(k)}>{l}</button>)}</div>}
+      <div className="row" style={{ gap: 6, marginTop: 10 }}>
+        {[['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>{l}</button>)}
+      </div>
       <div style={{ marginTop: 6 }}>
         {lista.map((x) => (
           <div key={x.key} className="row" style={{ gap: 10, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
