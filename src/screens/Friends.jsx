@@ -227,6 +227,12 @@ export function FriendTeca({ ctx, person: initial }) {
   )
 }
 
+// A dónde lleva un aviso automático según su URL (las opciones del panel: Mi teca, Amigos, Ranking, Mi perfil)
+const destinoAviso = (url = '') =>
+  /tab=rank/.test(url) ? 'rank' :
+  /tab=friends/.test(url) ? 'friends' :
+  /tab=me/.test(url) ? 'me' : 'lib'
+
 export function Notifications({ ctx }) {
   async function accept(f) { await sb.from('friendships').update({ status: 'accepted' }).eq('id', f.id); ctx.say('¡Ahora son amigos!'); ctx.reload() }
   async function reject(f) { await sb.from('friendships').delete().eq('id', f.id); ctx.reload() }
@@ -258,7 +264,7 @@ export function Notifications({ ctx }) {
           <button className="chip lim" onClick={() => accept(f)}>aceptar</button><button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => reject(f)}>no</button>
         </div>) })}
       {(ctx.avisos || []).map((a) => (
-        <button key={'a' + a.id} className="listrow" onClick={() => ctx.tab(a.url?.includes('tab=rank') ? 'rank' : 'lib')} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
+        <button key={'a' + a.id} className="listrow" onClick={() => ctx.tab(destinoAviso(a.url))} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
           <span style={{ flex: 'none', width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 20, background: a.tipo === 'sube' ? 'var(--lim)' : 'var(--cell)' }}>{a.tipo === 'sube' ? '🏆' : '👀'}</span>
           <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{a.title}</b><div style={{ marginTop: 2 }}>{a.body}</div><div className="light" style={{ marginTop: 4 }}>{timeAgo(a.created_at)}</div></div>
         </button>))}
