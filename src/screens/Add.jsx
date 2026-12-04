@@ -26,7 +26,37 @@ function Choice({ on, title, sub, onClick }) {
   )
 }
 
-export function AddSheet({ ctx, onClose, edit, prefill }) {
+const ESTADOS = { book: [['fin', 'Terminado', 'dtick'], ['prog', 'Leyendo', 'prog'], ['quiero', 'Para después', 'bookmark']], movie: [['fin', 'Terminada', 'dtick'], ['quiero', 'Para después', 'bookmark']], show: [['fin', 'Terminada', 'dtick'], ['prog', 'Viendo', 'prog'], ['quiero', 'Para después', 'bookmark']] }
+
+// ¿Por dónde vas? Libros: página o porcentaje. Series: temporada y capítulo. (También lo usa la hoja de avance del perfil)
+export function Avance({ kind, av, setAv, pages, seasons }) {
+  const set = (k, v) => setAv((x) => ({ ...x, [k]: v }))
+  const step = (lbl, k, max) => (
+    <div className="row" style={{ flex: 1, justifyContent: 'space-between', background: 'var(--cell)', borderRadius: 14, padding: 6 }}>
+      <button type="button" aria-label={`Menos ${lbl}`} onClick={() => set(k, Math.max(1, (av[k] || 1) - 1))} style={{ width: 36, height: 36, border: 0, borderRadius: 10, background: '#fff', fontWeight: 800, fontSize: 18 }}>−</button>
+      <div style={{ textAlign: 'center' }}><div className="light" style={{ fontSize: 9 }}>{lbl}</div><div style={{ fontWeight: 800, fontSize: 20, letterSpacing: '-0.03em' }}>{av[k] || 1}</div></div>
+      <button type="button" aria-label={`Más ${lbl}`} onClick={() => set(k, Math.min(max || 999, (av[k] || 1) + 1))} style={{ width: 36, height: 36, border: 0, borderRadius: 10, background: '#fff', fontWeight: 800, fontSize: 18 }}>+</button>
+    </div>
+  )
+  if (kind === 'show') return <div className="row" style={{ gap: 8 }}>{step('Temporada', 'temp', seasons)}{step('Capítulo', 'cap')}</div>
+  const pct = av.modo === 'pct'
+  return (<>
+    <label className="row" style={{ gap: 8, background: 'var(--cell)', borderRadius: 14, padding: '6px 6px 6px 14px', fontWeight: 300, fontSize: 15 }}>
+      {pct ? 'Porcentaje' : 'Página'}
+      <input className="input" inputMode="numeric" value={av.pag ?? ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); set('pag', v === '' ? '' : Math.min(pct ? 100 : 99999, Number(v))) }} placeholder={pct ? '40' : '120'} style={{ width: 84, background: '#fff', textAlign: 'center', fontSize: 18, padding: 9 }} />
+      <span style={{ color: 'var(--gris)' }}>{pct ? '%' : pages ? `de ${pages}` : ''}</span>
+    </label>
+    <div className="row" style={{ gap: 6, marginTop: 8 }}>
+      <button type="button" className={`chip ${!pct ? 'lim' : ''}`} onClick={() => set('modo', 'pag')}>página</button>
+      <button type="button" className={`chip ${pct ? 'lim' : ''}`} onClick={() => set('modo', 'pct')}>porcentaje</button>
+    </div>
+  </>)
+}
+
+export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
+  const [estado, setEstado] = useState('fin')
+  const [av, setAv] = useState({ pag: '', modo: 'pag', temp: 1, cap: 1 })
+  const showEstado = !edit && !prefill && !fromPend
   const [desafioUp, setDesafioUp] = useState(null)
   const [kind, setKind] = useState(edit?.kind || prefill?.kind || ctx.teca)
   const [f, setF] = useState(edit ? { ...edit, genres: genreList(edit.genre), in_theaters: edit.seen_where === 'cine' } : prefill ? { stars: 0, review: '', seen_where: 'casa', platform: null, format: 'papel', title: prefill.title, creator: prefill.creator || '', year: prefill.year || null, cover_url: prefill.cover_url || null, pages: prefill.pages || null, seasons: prefill.seasons || null, genres: genreList(prefill.genre) } : { genres: [], title: '', creator: '', year: null, cover_url: null, pages: null, seasons: null, stars: 0, genre: null, review: '', seen_where: 'casa', platform: null, format: 'papel' })
@@ -66,8 +96,22 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
   const item = { ...f, kind, title: q.trim() }
   const { total, parts } = coinsFor(item)
 
+  async function guardarPendiente() {
+    setBusy(true)
+    const row = { user_id: ctx.uid, estado: estado === 'prog' ? 'leyendo' : 'quiero', kind, title: item.title, creator: f.creator || null, year: f.year ? Number(f.year) : null, cover_url: f.cover_url || null,
+      pages: kind === 'book' && f.pages ? Number(f.pages) : null, seasons: kind === 'show' && f.seasons ? Number(f.seasons) : null, genre: f.genres.length ? f.genres.join(',') : null }
+    if (estado === 'prog') Object.assign(row, { empezado_at: new Date().toISOString(), avance_modo: av.modo, avance_pag: av.pag === '' ? null : av.pag, avance_temp: kind === 'show' ? av.temp : null, avance_cap: kind === 'show' ? av.cap : null })
+    const { data, error } = await sb.from('pendientes').insert(row).select().single()
+    setBusy(false)
+    if (error) return ctx.say('No se pudo guardar: ' + error.message)
+    ctx.setPend((xs) => [data, ...xs])
+    ctx.say(estado === 'prog' ? (kind === 'show' ? 'Sumada a Viendo' : 'Sumado a Leyendo') : 'Guardado para después')
+    onClose()
+  }
+
   async function save() {
     if (!item.title) return
+    if (estado !== 'fin') return guardarPendiente()
     setBusy(true)
     const row = { user_id: ctx.uid, kind, title: item.title, creator: f.creator || null, year: f.year ? Number(f.year) : null, cover_url: f.cover_url || null,
       pages: kind === 'book' && f.pages ? Number(f.pages) : null, seasons: kind === 'show' && f.seasons ? Number(f.seasons) : null,
@@ -79,6 +123,9 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
     if (res.error) return ctx.say('No se pudo guardar: ' + res.error.message)
     const first = !edit && ctx.items.length === 0
     ctx.setItems((xs) => edit ? xs.map((x) => (x.id === edit.id ? res.data : x)) : [...xs, res.data])
+    // Si venía de tus guardados (Para después o Leyendo), sale de ahí: ya está en tu teca
+    if (fromPend?.table === 'pendientes') { await sb.from('pendientes').delete().eq('id', fromPend.id); ctx.setPend((xs) => xs.filter((x) => x.id !== fromPend.id)) }
+    if (fromPend?.table === 'saved') { await sb.from('saved').delete().eq('user_id', ctx.uid).eq('item_id', fromPend.id); ctx.setSaved((xs) => xs.filter((x) => x.id !== fromPend.id)) }
     if (first) { const before = ctx.profile.bonus_coins || 0; const { data: p } = await sb.from('profiles').select('*').eq('id', ctx.uid).single(); if (p) { ctx.setProfile(p); if ((p.bonus_coins || 0) > before) setTimeout(() => ctx.say(`¡+${p.bonus_coins - before} tecoins de bienvenida por sumarte con un link!`), 1200) } }
     ctx.setTeca(kind)
     if (edit) { ctx.say('Listo, guardado'); onClose(); return }
@@ -108,7 +155,7 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
 
   return (
     <Sheet onClose={onClose} headerOnly>
-      <div className="seg">{KIND_ORDER.map((k) => <button key={k} className={k === kind ? 'on' : ''} onClick={() => { setKind(k); setPicked(false); setSugs([]) }}><Icon n={KINDS[k].icon} s={16} w={2} />{KINDS[k].label}</button>)}</div>
+      <div className="seg">{KIND_ORDER.map((k) => <button key={k} className={k === kind ? 'on' : ''} onClick={() => { setKind(k); setPicked(false); setSugs([]); if (k === 'movie' && estado === 'prog') setEstado('fin') }}><Icon n={KINDS[k].icon} s={16} w={2} />{KINDS[k].label}</button>)}</div>
 
       <div className="row" style={{ alignItems: 'flex-start', gap: 14, marginTop: 16 }}>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -141,6 +188,21 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
         </div>
       </div>
       {!edit && !picked && !sugs.length && <AdSlot place="buscador" style={{ marginTop: 16 }} />}
+
+      {showEstado && (<>
+        <Light>¿Cómo va?</Light>
+        <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>{ESTADOS[kind].map(([k, l, ic]) => <button key={k} type="button" aria-pressed={estado === k} className={`chip ${estado === k ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12.5 }} onClick={() => setEstado(k)}><Icon n={ic} s={15} w={2} />{l}</button>)}</div>
+      </>)}
+      {estado === 'prog' && (<>
+        <Light>¿Por dónde vas?</Light>
+        <Avance kind={kind} av={av} setAv={setAv} pages={f.pages} seasons={f.seasons} />
+      </>)}
+      {estado !== 'fin' && (
+        <div style={{ marginTop: 18 }}>
+          <button className="btn" disabled={!item.title || busy} onClick={save}>{busy ? 'Guardando…' : estado === 'prog' ? (kind === 'show' ? 'Sumar a Viendo' : 'Sumar a Leyendo') : 'Guardar para después'}</button>
+        </div>
+      )}
+      {estado === 'fin' && (<>
 
       {kind === 'book' && (<>
         <Light>¿Cómo lo leíste?</Light>
@@ -182,6 +244,7 @@ export function AddSheet({ ctx, onClose, edit, prefill }) {
         </button>
       </div>
       {!edit && item.title && <div style={{ marginTop: 8, textAlign: 'center', fontWeight: 300, fontSize: 12, color: 'var(--gris)' }}>{parts.map(([n, l]) => `${n} por ${l}`).join(' + ')}</div>}
+      </>)}
     </Sheet>
   )
 }

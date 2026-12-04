@@ -10,6 +10,7 @@ import { InstallContent, isStandalone } from './Tutorial.jsx'
 import { pushStatus, enablePush, disablePush } from '../push.js'
 import { buzz } from '../fx.js'
 import { EstanteSheet } from './EstanteTour.jsx'
+import { GuardadosMios } from '../guardados.jsx'
 
 // Tu foto: si tenés estante de primera edición, manteniéndola apretada se abre la hoja para sacarlo o ponerlo
 function MiFoto({ ctx }) {
@@ -33,9 +34,7 @@ function MiFoto({ ctx }) {
 }
 
 export function Profile({ ctx }) {
-  const [filter, setFilter] = useState('all')
   const count = (k) => ctx.items.filter((i) => i.kind === k).length
-  const saved = ctx.saved.filter((i) => filter === 'all' || i.kind === filter)
   return (
     <div>
       <div className="row" style={{ justifyContent: 'flex-end', gap: 8, padding: '24px 20px 0' }}>
@@ -72,18 +71,7 @@ export function Profile({ ctx }) {
         <span style={{ flex: 1 }}><b style={{ fontSize: 15 }}>Escribinos</b><br /><span style={{ fontWeight: 300, fontSize: 12.5 }}>Ideas, cosas que no andan o lo que quieras</span></span>
         <span style={{ transform: 'rotate(180deg)', display: 'flex' }}><Icon n="back" s={16} w={2.4} /></span>
       </button>
-      <div className="between pad" style={{ paddingTop: 20, alignItems: 'baseline' }}><h2 className="h" style={{ fontSize: 24 }}>Guardados</h2><span className="light">para después · {ctx.saved.length}</span></div>
-      <div className="row" style={{ gap: 6, padding: '10px 20px 4px' }}>
-        {[['all', 'todo'], ['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}
-      </div>
-      {saved.map((it) => (
-        <button key={it.id} className="listrow" style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left' }} onClick={() => ctx.openSheet({ t: 'detail', it })}>
-          <Cover it={it} w={38} />
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</div>
-            <div className="light" style={{ marginTop: 3, letterSpacing: '.12em' }}>{KINDS[it.kind].label} · por {ctx.people[it.user_id]?.name || ''}</div></div>
-        </button>
-      ))}
-      {!saved.length && <p className="pad body muted" style={{ fontSize: 14 }}>Cuando algo de tus amigos te tiente, tocá “guardar para después” y aparece acá.</p>}
+      <GuardadosMios ctx={ctx} />
     </div>
   )
 }

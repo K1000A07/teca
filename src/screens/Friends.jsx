@@ -10,6 +10,7 @@ import { TopBar, TecaTabs, useSwipe } from './Home.jsx'
 import { Review } from './Detail.jsx'
 import { toggleSave } from '../save.js'
 import { useImpression } from '../track.js'
+import { BotonGuardadosAmigo, GuardadosAmigoSheet, Marcador, RoundBtn, useGuardadosAmigo } from '../guardados.jsx'
 import { DesafioCard } from './Desafio.jsx'
 
 function PeopleSearch({ ctx, q, setQ, autoFocus = false, placeholder = '@juli' }) {
@@ -140,8 +141,8 @@ function Post({ ctx, it, isNew }) {
       </button>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 10 }}>
         {already ? <span className="chip" style={{ boxShadow: 'none', background: 'transparent', fontWeight: 300 }}>✓ en tu {KINDS[it.kind].teca}teca</span> : <>
-          <button onClick={() => ctx.openSheet({ t: 'add', prefill: it })} className="chip lim"><Icon n="check" s={14} w={2.2} />{it.kind === 'book' ? 'ya lo leí' : 'ya la vi'}</button>
-          <button onClick={toggle} className={`chip ${saved ? 'on' : ''}`} aria-label={saved ? 'Sacar de guardados' : 'Guardar para después'} aria-pressed={saved} style={{ padding: '7px 10px' }}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" style={{ fill: saved ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinejoin: 'round' }}><path d="M7 4h10v16l-5-3.5L7 20z" /></svg></button>
+          <RoundBtn label={saved ? 'Sacar de guardados' : 'Guardar para después'} on={saved} onClick={toggle} s={38}><Marcador on={saved} s={17} /></RoundBtn>
+          <RoundBtn label="Ya lo terminé" onClick={() => ctx.openSheet({ t: 'add', prefill: it })} s={38}><Icon n="dtick" s={20} w={2} /></RoundBtn>
         </>}
       </div>
       {isNew && <span style={{ position: 'absolute', right: 14, top: 12 }}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E6F04A" stroke="#141210" strokeWidth="1.5" /><path d="M12 5.8v12.4M6.6 8.9l10.8 6.2M6.6 15.1l10.8-6.2" stroke="#141210" strokeWidth="2" strokeLinecap="round" /></svg></span>}
@@ -175,6 +176,9 @@ export function FriendTeca({ ctx, person: initial }) {
   useEffect(() => { b.reset() }, [kind])
   const swipe = useSwipe(kind, setKind)
   const canSee = isFriend || person.teca_public
+  const g = useGuardadosAmigo(initial.id, canSee)
+  const [hoja, setHoja] = useState(false)
+  const marcador = <BotonGuardadosAmigo nuevo={g.nuevo} name={person.name} onClick={() => { g.marcarVisto(); setHoja(true) }} />
   const common = (items || []).filter((i) => ctx.items.some((m) => m.kind === i.kind && m.title.toLowerCase() === i.title.toLowerCase())).length
   async function unfriend() {
     if (!confirm(`¿Dejar de ser amigo de ${person.name}?`)) return
@@ -206,7 +210,8 @@ export function FriendTeca({ ctx, person: initial }) {
       {canSee ? (<>
         <TecaTabs kind={kind} setKind={setKind} />
         {items && <YearChips years={years} yr={yrV} setYr={setYr} />}
-        {items && items.some((i) => i.kind === kind) && <BrowseBar b={b} kind={kind} />}
+        {items && (items.some((i) => i.kind === kind) ? <BrowseBar b={b} kind={kind} extra={marcador} /> : <div className="row" style={{ padding: '16px 20px 0', justifyContent: 'flex-end' }}>{marcador}</div>)}
+        {hoja && <GuardadosAmigoSheet ctx={ctx} person={person} data={g.data} kind={kind} onClose={() => setHoja(false)} />}
         <div style={{ height: 24 }} />
         {items && b.view === 'list' && <ListView items={b.shown} kind={kind} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} empty="No hay nada con esa búsqueda." />}
         {items && b.view !== 'list' && <Shelf packed={b.active} entries={buildEntries(viewItems, decos.filter((d) => (d.year || cur) === yrV), kind).filter((e) => !b.active || (e.type === 'item' && b.match(e.ref)))} kind={kind} width={w} styleName={person.shelf_style} dust={dustInfo(person.last_visit).level} onOpen={(it, list) => ctx.openSheet({ t: 'detail', it, list })} />}

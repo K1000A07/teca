@@ -22,7 +22,7 @@ export function useBrowse(items, kind) {
   return { q, setQ, genres, setGenres, minStars, setMinStars, view, setView, open, setOpen, match, active, present, reset, mine, shown: mine.filter(match) }
 }
 
-export function BrowseBar({ b, kind, tour }) {
+export function BrowseBar({ b, kind, tour, extra }) {
   const nFilters = b.genres.length + (b.minStars ? 1 : 0)
   const iconBtn = (on, label, onClick, children, badge) => (
     <button aria-label={label} aria-pressed={on} onClick={onClick}
@@ -36,7 +36,7 @@ export function BrowseBar({ b, kind, tour }) {
       <div className="row" data-tour={tour} style={{ gap: 8 }}>
         <div style={{ position: 'relative', flex: 1 }}>
           <span style={{ position: 'absolute', left: 12, top: 13, opacity: .55 }}><Icon n="search" s={20} /></span>
-          <input className="input" value={b.q} onChange={(e) => b.setQ(e.target.value)} placeholder={`Buscar en tus ${KINDS[kind].plural}`} aria-label="Buscar"
+          <input className="input" value={b.q} onChange={(e) => b.setQ(e.target.value)} placeholder={extra ? `Buscar en sus ${KINDS[kind].plural}` : `Buscar en tus ${KINDS[kind].plural}`} aria-label="Buscar"
             style={{ paddingLeft: 40, paddingRight: b.q ? 36 : 14, height: 46, fontSize: 15 }} />
           {b.q && <button aria-label="Borrar búsqueda" onClick={() => b.setQ('')} style={{ position: 'absolute', right: 8, top: 11, opacity: .6, border: 0, background: 'transparent', padding: 0 }}><Icon n="x" s={22} /></button>}
         </div>
@@ -46,6 +46,7 @@ export function BrowseBar({ b, kind, tour }) {
           b.view === 'list'
             ? <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 2 }}><rect x="4" y="4" width="4" height="14" rx="1" /><rect x="10" y="6" width="4" height="12" rx="1" /><path d="M16.5 7.5l3 10.5" strokeLinecap="round" /><path d="M2 20.5h20" strokeLinecap="round" /></svg>
             : <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none" /><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none" /></svg>)}
+        {extra}
       </div>
       {b.open && (
         <div style={{ marginTop: 10, padding: 14, borderRadius: 18, background: 'var(--cell)' }}>

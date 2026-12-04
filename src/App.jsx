@@ -73,6 +73,7 @@ export default function App() {
   const [people, setPeople] = useState({})
   const [feed, setFeed] = useState([])
   const [saved, setSaved] = useState([])
+  const [pend, setPend] = useState([])
   const [stack, setStack] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t === 'news' ? [{ s: 'friends' }, { s: 'news' }] : [{ s: ['friends', 'rank', 'me', 'clubs'].includes(t) ? t : 'lib' }] })
   const [sheet, setSheet] = useState(null)
   const [toast, setToast] = useState('')
@@ -112,13 +113,15 @@ export default function App() {
     if (!uid) return
     // Decos de regalo teca: la base las da solo antes del lanzamiento en las tiendas y una vez por persona
     if (!giftClaimed.current) { giftClaimed.current = true; await sb.rpc('reclamar_regalo_teca').then(() => {}, () => {}) }
-    const [mine, fr, sv, dc, sp] = await Promise.all([
+    const [mine, fr, sv, dc, sp, pd] = await Promise.all([
       sb.from('items').select('*').eq('user_id', uid).order('position', { ascending: true, nullsFirst: false }).order('created_at'),
       sb.from('friendships').select('*').or(`requester.eq.${uid},addressee.eq.${uid}`),
       sb.from('saved').select('item_id, created_at, items(*)').eq('user_id', uid).order('created_at', { ascending: false }),
       sb.from('user_decos').select('*').eq('user_id', uid),
       sb.from('coin_spends').select('amount').eq('user_id', uid),
+      sb.from('pendientes').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
     ])
+    setPend(Array.isArray(pd.data) ? pd.data : [])
     setDecos(Array.isArray(dc.data) ? dc.data : [])
     setSpent(Array.isArray(sp.data) ? sp.data.reduce((a, x) => a + x.amount, 0) : 0)
     setItems(mine.data || [])
@@ -295,7 +298,7 @@ export default function App() {
   const hasNews = incoming.length > 0 || feed.some(sinVer) || saveRewards.some(sinVer) || refs.some(sinVer) || avisos.some(sinVer)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -323,7 +326,7 @@ export default function App() {
     <div className="app">
       {screens[view.s] || screens.lib}
       {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: hasNews }} />}
-      {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} onClose={() => setSheet(null)} />}
+      {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} fromPend={sheet.fromPend} onClose={() => setSheet(null)} />}
       {sheet?.t === 'detail' && <Detail ctx={ctx} it={sheet.it} list={sheet.list} onClose={() => setSheet(null)} />}
       {sheet?.t === 'install' && <InstallSheet onClose={() => setSheet(null)} />}
       {sheet?.t === 'gift' && <GiftSheet coins={sheet.coins} from={sheet.from} onClose={() => setSheet(null)} />}

@@ -1,8 +1,9 @@
+import { Marcador, RoundBtn } from '../guardados.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { toggleSave as saveIt } from '../save.js'
 import { sb } from '../supabase.js'
 import { track } from '../track.js'
-import { Avatar, Cover, Sheet, Stars } from '../ui.jsx'
+import { Avatar, Cover, Icon, Sheet, Stars } from '../ui.jsx'
 import { KINDS, fmtDate, genreLabels } from '../lib.js'
 import { AddSheet } from './Add.jsx'
 
@@ -141,7 +142,10 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
           <div style={{ marginTop: 8 }}><Review text={current.review} /></div>
         </div>
       )}
-      {!mine && !already && <div className="row" style={{ marginTop: 14, gap: 8 }}><button className="btn" style={{ width: 'auto', height: 48, padding: '0 22px', fontSize: 16 }} onClick={() => { onClose(); setTimeout(() => ctx.openSheet({ t: 'add', prefill: current }), 50) }}>{current.kind === 'book' ? 'Ya lo leí' : 'Ya la vi'}</button><button className={`btn ${isSaved ? 'ink' : 'white'}`} onClick={toggleSave} aria-label={isSaved ? 'Sacar de guardados' : 'Guardar para después'} aria-pressed={isSaved} style={{ flex: 'none', width: 48, height: 48, padding: 0 }}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style={{ fill: isSaved ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinejoin: 'round' }}><path d="M7 4h10v16l-5-3.5L7 20z" /></svg></button></div>}
+      {!mine && !already && <div className="row" style={{ marginTop: 14, gap: 10 }}>
+        <RoundBtn label={isSaved ? 'Sacar de guardados' : 'Guardar para después'} on={isSaved} onClick={toggleSave} s={52}><Marcador on={isSaved} s={22} /></RoundBtn>
+        <RoundBtn label="Ya lo terminé" onClick={() => { onClose(); setTimeout(() => ctx.openSheet({ t: 'add', prefill: current }), 50) }} s={52}><Icon n="dtick" s={24} w={2.1} /></RoundBtn>
+      </div>}
       {!mine && already && <p className="body muted" style={{ fontSize: 13, marginTop: 12 }}>✓ Ya está en tu {KINDS[current.kind].teca}teca.</p>}
       {others.length > 0 && (<>
         <div className="between" style={{ marginTop: 18 }}><span style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em' }}>Lo que dijeron tus amigos</span></div>
