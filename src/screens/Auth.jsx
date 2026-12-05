@@ -44,39 +44,81 @@ function InviteBanner() {
   )
 }
 
+// Errores de tipeo frecuentes en el dominio del mail (se sugiere la corrección antes de crear la cuenta)
+const TYPOS = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmal.com': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.co': 'hotmail.com', 'outlok.com': 'outlook.com', 'yahoo.co': 'yahoo.com' }
+function sugerirDominio(mail) {
+  const [user, dom] = mail.split('@')
+  return dom && TYPOS[dom] ? `${user}@${TYPOS[dom]}` : null
+}
+
 export function Login({ say, initialMode = null }) {
-  const [mode, setMode] = useState(initialMode) // null | 'in' | 'up' | 'sent'
+  const [mode, setMode] = useState(initialMode) // null | 'in' | 'up' | 'code'
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
+  const [code, setCode] = useState('')
   const [verPass, setVerPass] = useState(false)
   const [err, setErr] = useState('')
+  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  const [typoOk, setTypoOk] = useState(false) // la persona confirmó que el mail está bien aunque parezca typo
+  const [sinConfirmar, setSinConfirmar] = useState(false)
+
+  const mail = email.trim().toLowerCase()
+  const sugerido = mode === 'up' && !typoOk ? sugerirDominio(mail) : null
+
+  async function google() {
+    setErr('')
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
+    if (error) setErr('No pudimos conectar con Google. Probá con el mail.')
+  }
+
+  async function reenviar() {
+    setErr(''); setInfo('')
+    const { error } = await sb.auth.resend({ type: 'signup', email: mail })
+    setInfo(error ? 'No pudimos reenviar el código. Esperá un minuto y probá de nuevo.' : 'Te mandamos un código nuevo.')
+  }
 
   async function submit(e) {
-    e.preventDefault(); setErr(''); setBusy(true)
+    e.preventDefault(); setErr(''); setInfo(''); setBusy(true)
+    if (mode === 'code') {
+      const { error } = await sb.auth.verifyOtp({ email: mail, token: code.trim(), type: 'signup' })
+      if (error) setErr('El código no es correcto o ya venció. Probá de nuevo o pedí uno nuevo.')
+      setBusy(false); return
+    }
     if (mode === 'in') {
-      const { error } = await sb.auth.signInWithPassword({ email, password: pass })
-      if (error) setErr(error.message.includes('Invalid') ? 'El mail o la contraseña no coinciden.' : error.message.includes('confirm') ? 'Todavía no confirmaste tu mail. Fijate en tu casilla.' : error.message)
+      const { error } = await sb.auth.signInWithPassword({ email: mail, password: pass })
+      if (error) {
+        if (error.message.includes('Invalid')) setErr('El mail o la contraseña no coinciden.')
+        else if (error.message.includes('confirm')) { setErr('Esa cuenta todavía no está confirmada.'); setSinConfirmar(true) }
+        else setErr(error.message)
+      }
     } else {
       if (pass.length < 6) { setErr('La contraseña tiene que tener al menos 6 caracteres.'); setBusy(false); return }
-      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: window.location.origin, data: originForSignup() } })
+      const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { data: originForSignup() } })
       if (error) setErr(error.message.includes('registered') ? 'Ese mail ya tiene cuenta. Probá entrar.' : error.message)
-      else if (!data.session) setMode('sent')
+      else if (!data.session) { setCode(''); setMode('code') }
     }
     setBusy(false)
   }
   async function forgot() {
-    if (!email) return setErr('Escribí tu mail arriba y volvé a tocar.')
-    await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+    if (!mail) return setErr('Escribí tu mail arriba y volvé a tocar.')
+    await sb.auth.resetPasswordForEmail(mail, { redirectTo: window.location.origin })
     say('Te mandamos un mail para cambiar la contraseña')
   }
 
-  if (mode === 'sent') return (
-    <div className="pad" style={{ paddingTop: 140, textAlign: 'center' }}>
-      <h1 className="h" style={{ fontSize: 34 }}>Revisá tu mail</h1>
-      <p className="body" style={{ marginTop: 12 }}>Te mandamos un link a <b>{email}</b> para confirmar tu cuenta. Tocalo y volvé acá.</p>
-      <button className="linkbtn" style={{ marginTop: 20 }} onClick={() => setMode('in')}>Ya confirmé, entrar</button>
-    </div>
+  if (mode === 'code') return (
+    <form className="pad" style={{ paddingTop: 110 }} onSubmit={submit}>
+      <h1 className="h" style={{ fontSize: 34 }}>Ingresá el código</h1>
+      <p className="body" style={{ marginTop: 12 }}>Te mandamos un código de 6 números a <b>{mail}</b>. Escribilo acá para confirmar que el mail es tuyo.</p>
+      <label className="field" style={{ marginTop: 24 }}><span className="light">Código</span><input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ letterSpacing: '0.3em', fontSize: 22 }} /></label>
+      {err && <div className="err">{err}</div>}
+      {info && <p className="light" style={{ marginTop: 12 }}>{info}</p>}
+      <div style={{ marginTop: 20 }}><button className="btn" disabled={busy || code.length !== 6}>{busy ? 'Un segundo…' : 'Confirmar'}</button></div>
+      <div className="between" style={{ marginTop: 16 }}>
+        <button type="button" className="linkbtn" onClick={reenviar}>Reenviar código</button>
+        <button type="button" className="linkbtn" style={{ fontWeight: 300 }} onClick={() => { setErr(''); setInfo(''); setMode('up') }}>Me equivoqué de mail</button>
+      </div>
+    </form>
   )
 
   return (
@@ -88,14 +130,23 @@ export function Login({ say, initialMode = null }) {
         <div className="pad" style={{ marginTop: 16 }}>
           <p className="body" style={{ textAlign: 'center', fontSize: 16 }}>Guardá todo lo que leés y mirás,<br />y compartilo con tus amigos.</p>
           <div className="stack" style={{ marginTop: 32 }}>
+            <button className="btn white" onClick={google}>Seguir con Google</button>
             <button className="btn" onClick={() => setMode('in')}>Entrar con mail</button>
             <button className="btn white" onClick={() => setMode('up')}>Creá tu cuenta</button>
           </div>
+          {err && <div className="err">{err}</div>}
         </div>
       ) : (
         <form className="pad" style={{ marginTop: 40 }} onSubmit={submit}>
           <h2 className="h" style={{ fontSize: 26 }}>{mode === 'in' ? 'Entrá a tu teca' : 'Creá tu cuenta'}</h2>
-          <label className="field"><span className="light">Mail</span><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <button type="button" className="btn white" style={{ marginTop: 16 }} onClick={google}>Seguir con Google</button>
+          <div className="light" style={{ textAlign: 'center', margin: '14px 0 2px' }}>o con tu mail</div>
+          <label className="field"><span className="light">Mail</span><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => { setEmail(e.target.value); setTypoOk(false); setSinConfirmar(false) }} /></label>
+          {sugerido && <div className="row" style={{ gap: 10, marginTop: -4, fontSize: 14 }}>
+            <span>¿Querés decir <b>{sugerido}</b>?</span>
+            <button type="button" className="linkbtn" onClick={() => setEmail(sugerido)}>Sí, corregir</button>
+            <button type="button" className="linkbtn" style={{ fontWeight: 300 }} onClick={() => setTypoOk(true)}>Está bien así</button>
+          </div>}
           <label className="field"><span className="light">Contraseña</span>
             <span style={{ position: 'relative', display: 'block' }}>
               <input className="input" type={verPass ? 'text' : 'password'} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} required value={pass} onChange={(e) => setPass(e.target.value)} style={{ paddingRight: 48 }} />
@@ -103,9 +154,13 @@ export function Login({ say, initialMode = null }) {
             </span>
           </label>
           {err && <div className="err">{err}</div>}
-          <div style={{ marginTop: 20 }}><button className="btn" disabled={busy}>{busy ? 'Un segundo…' : mode === 'in' ? 'Entrar' : 'Seguir'}</button></div>
+          {sinConfirmar && <div className="between" style={{ marginTop: 10 }}>
+            <button type="button" className="linkbtn" onClick={async () => { setErr(''); const { error } = await sb.auth.resend({ type: 'signup', email: mail }); if (error) return setErr('No pudimos mandar el código. Esperá un minuto y probá de nuevo.'); setCode(''); setMode('code') }}>Pedir código nuevo</button>
+            <button type="button" className="linkbtn" style={{ fontWeight: 300 }} onClick={() => { setErr(''); setSinConfirmar(false); setMode('up') }}>Me equivoqué de mail</button>
+          </div>}
+          <div style={{ marginTop: 20 }}><button className="btn" disabled={busy || !!sugerido}>{busy ? 'Un segundo…' : mode === 'in' ? 'Entrar' : 'Seguir'}</button></div>
           <div className="between" style={{ marginTop: 16 }}>
-            <button type="button" className="linkbtn" onClick={() => { setErr(''); setMode(mode === 'in' ? 'up' : 'in') }}>{mode === 'in' ? 'Creá tu cuenta' : 'Ya tengo cuenta'}</button>
+            <button type="button" className="linkbtn" onClick={() => { setErr(''); setSinConfirmar(false); setMode(mode === 'in' ? 'up' : 'in') }}>{mode === 'in' ? 'Creá tu cuenta' : 'Ya tengo cuenta'}</button>
             {mode === 'in' && <button type="button" className="linkbtn" style={{ fontWeight: 300 }} onClick={forgot}>Me olvidé la contraseña</button>}
           </div>
         </form>
