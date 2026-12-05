@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { paletteFor, spineSize, PPC } from './lib.js'
-import { AsteriskMark } from './ui.jsx'
 import { DecoArt, SHELF_STYLES, decoSize } from './decos.jsx'
 import { Dust } from './dust.jsx'
 import { buzz } from './fx.js'
@@ -26,7 +25,7 @@ function Standing({ it, isNew }) {
   return (
     <div style={{ position: 'relative', transformOrigin: 'bottom center', transform: it.tilt ? `rotate(${it.tilt}deg)` : undefined, margin: it.tilt ? '0 6px' : undefined }}>
       <div className={`spine ${it.kind}`} style={{ width: spineW(it), height: spineH(it), ...st }}><span>{it.title}</span></div>
-      {isNew && <span className="newmark"><AsteriskMark /></span>}
+      {isNew && <span className="newmark" aria-label="Lo último que cargaste" />}
     </div>
   )
 }

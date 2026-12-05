@@ -121,7 +121,7 @@ export function Spine({ it, isNew, onClick }) {
   return (
     <div style={{ position: 'relative', flex: 'none', transformOrigin: 'bottom center', transform: it.tilt ? `rotate(${it.tilt}deg)` : undefined, margin: it.tilt ? '0 6px' : undefined }}>
       <button className={`spine ${it.kind}`} style={st} onClick={onClick} aria-label={it.title}><span>{it.title}</span></button>
-      {isNew && <span className="newmark"><AsteriskMark /></span>}
+      {isNew && <span className="newmark" aria-label="Lo último que cargaste" />}
     </div>
   )
 }
