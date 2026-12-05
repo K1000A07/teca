@@ -76,12 +76,6 @@ export function Login({ say, initialMode = null }) {
   const mail = normalizarMail(email)
   const sugerido = mode === 'up' && !typoOk ? sugerirDominio(mail) : null
 
-  async function google() {
-    setErr('')
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
-    if (error) setErr('No pudimos conectar con Google. Probá con el mail.')
-  }
-
   async function reenviar() {
     setErr(''); setInfo('')
     const { error } = await sb.auth.resend({ type: 'signup', email: mail })
@@ -140,7 +134,6 @@ export function Login({ say, initialMode = null }) {
         <div className="pad" style={{ marginTop: 16 }}>
           <p className="body" style={{ textAlign: 'center', fontSize: 16 }}>Guardá todo lo que leés y mirás,<br />y compartilo con tus amigos.</p>
           <div className="stack" style={{ marginTop: 32 }}>
-            <button className="btn white" onClick={google}>Seguir con Google</button>
             <button className="btn" onClick={() => setMode('in')}>Entrar con mail</button>
             <button className="btn white" onClick={() => setMode('up')}>Creá tu cuenta</button>
           </div>
@@ -149,8 +142,6 @@ export function Login({ say, initialMode = null }) {
       ) : (
         <form className="pad" style={{ marginTop: 40 }} onSubmit={submit}>
           <h2 className="h" style={{ fontSize: 26 }}>{mode === 'in' ? 'Entrá a tu teca' : 'Creá tu cuenta'}</h2>
-          <button type="button" className="btn white" style={{ marginTop: 16 }} onClick={google}>Seguir con Google</button>
-          <div className="light" style={{ textAlign: 'center', margin: '14px 0 2px' }}>o con tu mail</div>
           <label className="field"><span className="light">Mail</span><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => { setEmail(e.target.value); setTypoOk(false); setSinConfirmar(false) }} /></label>
           {sugerido && <div className="row" style={{ gap: 10, marginTop: -4, fontSize: 14 }}>
             <span>¿Querés decir <b>{sugerido}</b>?</span>
