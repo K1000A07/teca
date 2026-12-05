@@ -51,6 +51,16 @@ function sugerirDominio(mail) {
   return dom && TYPOS[dom] ? `${user}@${TYPOS[dom]}` : null
 }
 
+// En Gmail, "ana.perez@", "anaperez@" y "anaperez+algo@" llegan a la misma casilla:
+// se guardan siempre como la misma dirección, así no se pueden crear dos cuentas.
+export function normalizarMail(valor) {
+  const m = valor.trim().toLowerCase()
+  const [user, dom] = m.split('@')
+  if (!dom) return m
+  if (dom === 'gmail.com' || dom === 'googlemail.com') return `${user.split('+')[0].replace(/\./g, '')}@gmail.com`
+  return m
+}
+
 export function Login({ say, initialMode = null }) {
   const [mode, setMode] = useState(initialMode) // null | 'in' | 'up' | 'code'
   const [email, setEmail] = useState('')
@@ -63,7 +73,7 @@ export function Login({ say, initialMode = null }) {
   const [typoOk, setTypoOk] = useState(false) // la persona confirmó que el mail está bien aunque parezca typo
   const [sinConfirmar, setSinConfirmar] = useState(false)
 
-  const mail = email.trim().toLowerCase()
+  const mail = normalizarMail(email)
   const sugerido = mode === 'up' && !typoOk ? sugerirDominio(mail) : null
 
   async function google() {
@@ -95,7 +105,7 @@ export function Login({ say, initialMode = null }) {
     } else {
       if (pass.length < 6) { setErr('La contraseña tiene que tener al menos 6 caracteres.'); setBusy(false); return }
       const { data, error } = await sb.auth.signUp({ email: mail, password: pass, options: { data: originForSignup() } })
-      if (error) setErr(error.message.includes('registered') ? 'Ese mail ya tiene cuenta. Probá entrar.' : error.message)
+      if (error) setErr(/registered|ya tiene|Database error/.test(error.message) ? 'Ese mail ya tiene cuenta. Probá entrar.' : error.message)
       else if (!data.session) { setCode(''); setMode('code') }
     }
     setBusy(false)

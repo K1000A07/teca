@@ -13,7 +13,10 @@ export default async function handler(req, res) {
   const ru = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` } })
   if (!ru.ok) return res.status(401).json({ error: 'Sesión inválida' })
   const user = await ru.json()
-  const email = user?.email
+  // Gmail: ana.perez@ y anaperez@ son la misma casilla; Brevo las guarda como un solo contacto
+  const raw = (user?.email || '').trim().toLowerCase()
+  const [uname, dom] = raw.split('@')
+  const email = dom === 'gmail.com' || dom === 'googlemail.com' ? `${uname.split('+')[0].replace(/\./g, '')}@gmail.com` : raw
   if (!email) return res.status(400).json({ error: 'Sin mail' })
 
   // Su perfil (con su propio token, así RLS la deja leer)
