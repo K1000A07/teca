@@ -154,7 +154,7 @@ export function prepare(list, existing, uid) {
       dup++; continue
     }
     const row = { user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
-      stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, coins: 0, imported: true, tilt: 0,
+      stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, imported: true, tilt: 0,
       seen_where: null, format: null }
     byKey.set(k, row)
     rows.push(row)

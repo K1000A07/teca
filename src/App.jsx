@@ -177,15 +177,21 @@ export default function App() {
     else if (shouldAskPush()) setTimeout(() => setAskPush(true), 900)
   }, [profile?.id, uid])
   const endTour = useCallback(() => { const wasNews = tour === 'news'; localStorage.setItem(`teca.tour2.${uid}`, '1'); localStorage.setItem(`${NEWS_KEY}.${uid}`, '1'); setTour(false); const done = ['tour2', 'news3'].filter((k) => !(profile.tour_seen || []).includes(k)); const nuevo = [...(profile.tour_seen || []), ...done]; if (done.length) { setProfile((p) => ({ ...p, tour_seen: nuevo })); sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {}) } if (shouldAskPush()) setTimeout(() => setAskPush(true), 400) }, [uid, tour])
+  // Bienvenida: 200 tecoins para toda cuenta nueva, venga de donde venga (ver supabase/46)
+  const bienvenida = async () => {
+    const { data } = await sb.rpc('reclamar_bienvenida')
+    if (data > 0) { setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + data })); say(`¡Bienvenida! Te sumamos ${data} tecoins`) }
+  }
   useEffect(() => {
     if (!profile) return
     const code = localStorage.getItem('teca.gift') || (isNew(profile) && !localStorage.getItem(`teca.giftmeta.${profile.id}`) ? session?.user?.user_metadata?.gift : null)
-    if (!code) return
+    if (!code) { if (isNew(profile)) bienvenida(); return }
     localStorage.removeItem('teca.gift'); localStorage.setItem(`teca.giftmeta.${profile.id}`, '1')
     ;(async () => {
       const { data: info } = await sb.rpc('invite_info', { p_code: code })
       const { data } = await sb.rpc('redeem_invite', { p_code: code })
       if (data > 0) { setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + data })); setSheet({ t: 'gift', coins: data, from: info?.[0]?.inviter }) }
+      else bienvenida()
     })()
   }, [profile?.id])
   useEffect(() => { if (profile?.id) reportDevice() }, [profile?.id])

@@ -73,7 +73,31 @@ function PermsModal({ u, onClose, onSaved, say }) {
   )
 }
 
-function RowMenu({ m, onPick, onClose }) {
+function BorrarModal({ u, onClose, onDone, say }) {
+  const [busy, setBusy] = useState(false)
+  async function borrar() {
+    setBusy(true)
+    const { error } = await sb.rpc('admin_borrar_cuenta', { p_user: u.id })
+    setBusy(false)
+    if (error) return say(error.message || 'No se pudo borrar la cuenta')
+    say('Cuenta borrada'); onDone()
+  }
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(20,18,16,.45)', display: 'grid', placeItems: 'center', padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Borrar cuenta" style={{ background: '#fff', borderRadius: 26, padding: 24, width: '100%', maxWidth: 460, boxShadow: '0 0 0 1.5px var(--ink), 0 30px 60px -20px rgba(0,0,0,.5)' }}>
+        <div className="light">Borrar cuenta</div>
+        <h2 className="h" style={{ fontSize: 28, marginTop: 4 }}>{u.name || u.email}</h2>
+        <p className="body" style={{ fontSize: 14, marginTop: 4 }}>Se borran su acceso, sus títulos y sus tecoins. No se puede deshacer.</p>
+        <div className="row" style={{ gap: 8, marginTop: 18 }}>
+          <button className="btn" style={{ flex: 1, width: 'auto', background: '#B33', color: '#fff' }} onClick={borrar} disabled={busy}>{busy ? 'Borrando…' : 'Sí, borrar la cuenta'}</button>
+          <button className="btn white" style={{ width: 'auto', padding: '0 22px' }} onClick={onClose} disabled={busy}>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function RowMenu({ m, onPick, onBorrar, onClose }) {
   const has = !!m.u.admin_perms
   const item = (l, f, danger) => <button type="button" onClick={f} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, background: 'none', padding: '11px 16px', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', color: danger ? '#B33' : 'var(--ink)' }}>{l}</button>
   return (
@@ -81,6 +105,7 @@ function RowMenu({ m, onPick, onClose }) {
       <div onClick={(e) => e.stopPropagation()} style={{ position: 'fixed', left: Math.min(m.x, window.innerWidth - 230), top: Math.min(m.y, window.innerHeight - 120), width: 220, background: '#fff', borderRadius: 16, overflow: 'hidden', boxShadow: '0 0 0 1.5px var(--ink), 0 18px 36px -12px rgba(0,0,0,.4)' }}>
         <div className="light" style={{ padding: '10px 16px 2px' }}>{m.u.name || m.u.email}</div>
         {item(has ? 'Cambiar permisos…' : 'Agregar al equipo…', () => onPick(m.u))}
+        {onBorrar && item('Borrar cuenta…', () => onBorrar(m.u), true)}
       </div>
     </div>
   )
@@ -224,6 +249,7 @@ export function AdminApp({ session, profile, say }) {
   const [access, setAccess] = useState(null)
   const [menu, setMenu] = useState(null)
   const [perms, setPerms] = useState(null)
+  const [borrar, setBorrar] = useState(null)
   const ALL = PERMS.map(([k]) => k)
   // Qué puede hacer esta cuenta en el panel (si todavía no se corrió el SQL 23, vale lo de antes: administradora = todo)
   useEffect(() => {
@@ -310,8 +336,9 @@ export function AdminApp({ session, profile, say }) {
           </table>
         </div>
         <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>Tocá una fila para ver lo que cargó esa persona.{access.founder && !access.legacy ? ' Clic derecho en una persona (o el botón ⋯) para sumarla al equipo y elegir qué puede ver.' : ''}</p>
-        {menu && <RowMenu m={menu} onClose={() => setMenu(null)} onPick={(u) => { setMenu(null); setPerms(u) }} />}
+        {menu && <RowMenu m={menu} onClose={() => setMenu(null)} onPick={(u) => { setMenu(null); setPerms(u) }} onBorrar={(u) => { setMenu(null); setBorrar(u) }} />}
         {perms && <PermsModal u={perms} say={say} onClose={() => setPerms(null)} onSaved={() => { setPerms(null); loadUsers() }} />}
+        {borrar && <BorrarModal u={borrar} say={say} onClose={() => setBorrar(null)} onDone={() => { setBorrar(null); loadUsers() }} />}
       </>) : tab === 'actividad' ? (<>
         <div className="row" style={{ gap: 6 }}>{[['all', 'todo'], ['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${kind === k ? 'lim' : ''}`} onClick={() => setKind(k)}>{l}</button>)}</div>
         <div className="admin-feed" style={{ marginTop: 16 }}>

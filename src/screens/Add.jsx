@@ -117,7 +117,7 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
       pages: kind === 'book' && f.pages ? Number(f.pages) : null, seasons: kind === 'show' && f.seasons ? Number(f.seasons) : null,
       stars: f.stars || null, genre: f.genres.length ? f.genres.join(',') : null, review: f.review?.trim() || null, seen_where: kind === 'book' ? null : kind === 'show' ? 'casa' : f.seen_where,
       platform: kind !== 'book' && (kind === 'show' || f.seen_where === 'casa') ? f.platform || null : null,
-      format: kind === 'book' ? f.format : null, coins: total, tilt: edit ? edit.tilt : (Math.random() < 0.12 ? (Math.random() < .5 ? -7 : 7) : 0) }
+      format: kind === 'book' ? f.format : null, tilt: edit ? edit.tilt : (Math.random() < 0.12 ? (Math.random() < .5 ? -7 : 7) : 0) }
     const res = edit ? await sb.from('items').update(row).eq('id', edit.id).select().single() : await sb.from('items').insert(row).select().single()
     setBusy(false)
     if (res.error) return ctx.say('No se pudo guardar: ' + res.error.message)
