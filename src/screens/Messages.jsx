@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { MOTIVOS } from './Contact.jsx'
+import { MOTIVOS_REPORTE } from '../report.jsx'
 import { mailResuelto } from '../../api/_mail-resuelto.js'
 
 // Panel › Mensajes: lo que llega del formulario "Escribinos" (también llega por mail a contactoappteca@gmail.com).
@@ -12,7 +13,7 @@ const fecha = (d) => new Date(d).toLocaleString('es-AR', { day: 'numeric', month
 const modal = { position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(20,18,16,.45)', display: 'grid', placeItems: 'center', padding: 20 }
 const box = { background: '#fff', borderRadius: 24, padding: 24, width: '100%', maxHeight: '90vh', overflowY: 'auto' }
 
-export function MessagesPanel({ users, say }) {
+function MensajesList({ users, say }) {
   const [msgs, setMsgs] = useState(null)
   const [filtro, setFiltro] = useState('nuevo')
   const [open, setOpen] = useState(null)
@@ -125,4 +126,69 @@ function Detalle({ m, u, onClose, onBig, setEstado, say }) {
       </div>
     </div>
   )
+}
+
+// Panel › Mensajes: arriba se elige entre los mensajes del formulario y los reportes que llegan desde la app
+export function MessagesPanel(props) {
+  const [vista, setVista] = useState('mensajes')
+  return (<>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
+      <button className={`chip ${vista === 'mensajes' ? 'on' : ''}`} onClick={() => setVista('mensajes')}>Mensajes</button>
+      <button className={`chip ${vista === 'reportes' ? 'on' : ''}`} onClick={() => setVista('reportes')}>Reportes</button>
+    </div>
+    {vista === 'mensajes' ? <MensajesList {...props} /> : <ReportesList users={props.users} say={props.say} />}
+  </>)
+}
+
+const MOT_REP = Object.fromEntries(MOTIVOS_REPORTE)
+const REP_ESTADOS = [['nuevo', 'Nuevos'], ['revisado', 'Revisados'], ['descartado', 'Descartados']]
+
+// Reportes de reseñas y personas que llegan desde la app (tabla reports, supabase/48)
+function ReportesList({ users, say }) {
+  const [reps, setReps] = useState(null)
+  const [filtro, setFiltro] = useState('nuevo')
+  const [error, setError] = useState(false)
+  const load = () => sb.from('reports').select('*, items(title, review)').order('created_at', { ascending: false }).limit(300)
+    .then(({ data, error: e }) => (e ? setError(true) : setReps(data || [])))
+  useEffect(() => { load() }, [])
+  const byId = Object.fromEntries((users || []).map((u) => [u.id, u]))
+
+  async function setEstado(r, status) {
+    setReps((xs) => xs.map((x) => (x.id === r.id ? { ...x, status } : x)))
+    const { error: e } = await sb.from('reports').update({ status }).eq('id', r.id)
+    if (e) { say?.('No se pudo guardar'); load() }
+  }
+
+  if (error) return <p className="body">No se pudieron cargar. Si es la primera vez, falta correr <b>supabase/48_reportes_bloqueos.sql</b> en Supabase.</p>
+  if (reps === null) return <p className="body muted">Cargando…</p>
+  const cuenta = (k) => reps.filter((r) => r.status === k).length
+  const lista = reps.filter((r) => r.status === filtro)
+
+  return (<>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      {REP_ESTADOS.map(([k, l]) => <button key={k} className={`chip ${filtro === k ? 'on' : ''}`} onClick={() => setFiltro(k)}>{l} · {cuenta(k)}</button>)}
+    </div>
+    {!lista.length && <p className="body muted" style={{ marginTop: 20 }}>{filtro === 'nuevo' ? 'No hay reportes nuevos.' : 'No hay reportes acá.'}</p>}
+    <div className="admin-feed" style={{ marginTop: 18 }}>
+      {lista.map((r) => {
+        const rep = byId[r.reporter] || {}
+        const tgt = byId[r.target_user] || {}
+        return (
+          <div key={r.id} style={{ background: r.status === 'nuevo' ? '#fff' : 'var(--cell)', borderRadius: 20, padding: 18, boxShadow: r.status === 'nuevo' ? 'inset 0 0 0 1.5px var(--ink)' : 'none', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="between" style={{ gap: 8 }}>
+              <span style={{ background: 'var(--cel)', borderRadius: 99, padding: '3px 10px', fontWeight: 800, fontSize: 12 }}>{r.kind === 'reseña' ? 'Reseña' : 'Persona'} · {MOT_REP[r.motivo] || r.motivo}</span>
+              <span className="light" style={{ letterSpacing: '.08em' }}>{fecha(r.created_at)}</span>
+            </div>
+            {r.kind === 'reseña' && r.items && <p className="body" style={{ margin: 0, fontSize: 15 }}><b>{r.items.title}</b>{r.items.review ? <> · “{r.items.review}”</> : null}</p>}
+            <div style={{ fontSize: 13.5, fontWeight: 300 }}>Reportó <b style={{ fontWeight: 800 }}>{rep.name || 'Sin nombre'}</b>{rep.username ? ` · @${rep.username}` : ''} · sobre <b style={{ fontWeight: 800 }}>{tgt.name || 'Sin nombre'}</b>{tgt.username ? ` · @${tgt.username}` : ''}</div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {r.status !== 'revisado' && <button className="chip lim" onClick={() => setEstado(r, 'revisado')}>Revisado</button>}
+              {r.status !== 'descartado' && <button className="chip" onClick={() => setEstado(r, 'descartado')}>Descartar</button>}
+              {r.status !== 'nuevo' && <button className="chip" onClick={() => setEstado(r, 'nuevo')}>Volver a nuevo</button>}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  </>)
 }

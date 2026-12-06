@@ -6,6 +6,7 @@ import { track } from '../track.js'
 import { Avatar, Cover, Icon, Sheet, Stars } from '../ui.jsx'
 import { KINDS, fmtDate, genreLabels, estrenoPendiente } from '../lib.js'
 import { AddSheet } from './Add.jsx'
+import { MasMenu } from '../report.jsx'
 
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
 
@@ -152,7 +153,7 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
         {others.slice(0, 6).map((o) => { const p = o.user_id === ctx.uid ? ctx.profile : ctx.people[o.user_id]; return (
           <div key={o.id} className="row" style={{ alignItems: 'flex-start', padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
             <Avatar p={p} s={30} />
-            <div style={{ flex: 1, minWidth: 0 }}><div className="between"><b style={{ fontSize: 14 }}>{p?.name}</b><Stars n={o.stars || 0} s={11} /></div>{o.review && <div style={{ marginTop: 3 }}><Review text={o.review} lines={2} size={14} /></div>}</div>
+            <div style={{ flex: 1, minWidth: 0 }}><div className="between" style={{ gap: 6 }}><b style={{ fontSize: 14 }}>{p?.name}</b><span className="row" style={{ gap: 6 }}><Stars n={o.stars || 0} s={11} />{o.user_id !== ctx.uid && p && <MasMenu ctx={ctx} person={p} item={o} kind={o.review ? 'reseña' : 'persona'} />}</span></div>{o.review && <div style={{ marginTop: 3 }}><Review text={o.review} lines={2} size={14} /></div>}</div>
           </div>) })}
       </>)}
       {mine && <div style={{ marginTop: 16, textAlign: 'center', fontWeight: 300, fontSize: 13 }}><button className="linkbtn" style={{ fontWeight: 300 }} onClick={() => onEdit(current)}>Editar</button> · <button className="linkbtn" style={{ fontWeight: 300 }} onClick={del}>Borrar</button></div>}

@@ -12,6 +12,7 @@ import { toggleSave } from '../save.js'
 import { useImpression } from '../track.js'
 import { BotonGuardadosAmigo, GuardadosAmigoSheet, Marcador, RoundBtn, useGuardadosAmigo } from '../guardados.jsx'
 import { DesafioCard } from './Desafio.jsx'
+import { MasMenu } from '../report.jsx'
 
 function PeopleSearch({ ctx, q, setQ, autoFocus = false, placeholder = '@juli' }) {
   const [res, setRes] = useState([])
@@ -229,7 +230,10 @@ function Post({ ctx, it, isNew }) {
   const toggle = () => toggleSave(ctx, it)
   return (
     <div className="post">
-      <button className="row" aria-label={`Ver la teca de ${p?.name}`} onClick={() => p && ctx.go('friend', { person: p })} style={{ gap: 9, border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit', cursor: 'pointer' }}><Avatar p={p} s={30} /><div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '-0.02em' }}>{p?.name} <span style={{ fontWeight: 300 }}>{it.kind === 'book' ? 'leyó' : 'vio'} · {timeAgo(it.created_at)}</span></div></button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <button className="row" aria-label={`Ver la teca de ${p?.name}`} onClick={() => p && ctx.go('friend', { person: p })} style={{ gap: 9, border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit', cursor: 'pointer', minWidth: 0 }}><Avatar p={p} s={30} /><div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '-0.02em' }}>{p?.name} <span style={{ fontWeight: 300 }}>{it.kind === 'book' ? 'leyó' : 'vio'} · {timeAgo(it.created_at)}</span></div></button>
+        {p && <MasMenu ctx={ctx} person={p} item={it} kind={it.review ? 'reseña' : 'persona'} />}
+      </div>
       <button onClick={() => ctx.openSheet({ t: 'detail', it })} className="row" style={{ alignItems: 'flex-start', gap: 14, marginTop: 12, border: 0, background: 'none', padding: 0, textAlign: 'left', width: '100%' }}>
         <Cover it={it} w={72} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -294,7 +298,7 @@ export function FriendTeca({ ctx, person: initial }) {
     : <button className="btn white" disabled>Solicitud enviada</button>
   return (
     <div {...swipe}>
-      <Back onBack={ctx.back} title="" right={isFriend && <button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => setQuitando(true)}>Dejar de ser amigos</button>} />
+      <Back onBack={ctx.back} title="" right={<span className="row" style={{ gap: 10 }}>{isFriend && <button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => setQuitando(true)}>Dejar de ser amigos</button>}<MasMenu ctx={ctx} person={person} kind="persona" onDone={ctx.back} /></span>} />
       <div className="row pad" style={{ gap: 14, paddingBottom: 6 }}>
         <Avatar p={person} s={70} />
         <div><div className="h" style={{ fontSize: 28 }}>La <span className="teca">teca</span> de {person.name}</div>

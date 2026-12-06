@@ -13,8 +13,10 @@ export function Ranking({ ctx }) {
     sb.rpc('ranking', { since: since ? since.toISOString().slice(0, 10) : null }).then(({ data }) => setRows(data || []))
   }, [period, ctx.items.length])
   const name = (r) => (r.id === ctx.uid ? 'Vos' : r.name)
-  const top = (rows || []).slice(0, 3)
-  const rest = (rows || []).slice(3)
+  // Las personas que bloqueaste no aparecen en el ranking
+  const visibles = (rows || []).filter((r) => !(ctx.blocks || []).some((b) => b.blocked === r.id))
+  const top = visibles.slice(0, 3)
+  const rest = visibles.slice(3)
   const open = (r) => (r.id === ctx.uid ? ctx.tab('me') : ctx.go('friend', { person: r }))
   const Pod = ({ r, pos, bg }) => !r ? <div style={{ flex: 1 }} /> : (
     <button onClick={() => open(r)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', border: 0, background: 'none', padding: 0 }}>

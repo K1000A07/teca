@@ -20,6 +20,7 @@ import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
 import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
 import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
+import { Bloqueados } from './report.jsx'
 import { Contact } from './screens/Contact.jsx'
 import { Importar } from './screens/Importar.jsx'
 import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
@@ -73,6 +74,7 @@ export default function App() {
   const [friendships, setFriendships] = useState([])
   const [people, setPeople] = useState({})
   const [feed, setFeed] = useState([])
+  const [blocks, setBlocks] = useState([])
   const [saved, setSaved] = useState([])
   const [pend, setPend] = useState([])
   const [stack, setStack] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t === 'news' ? [{ s: 'friends' }, { s: 'news' }] : [{ s: ['friends', 'rank', 'me', 'clubs'].includes(t) ? t : 'lib' }] })
@@ -114,15 +116,19 @@ export default function App() {
     if (!uid) return
     // Decos de regalo teca: la base las da solo antes del lanzamiento en las tiendas y una vez por persona
     if (!giftClaimed.current) { giftClaimed.current = true; await sb.rpc('reclamar_regalo_teca').then(() => {}, () => {}) }
-    const [mine, fr, sv, dc, sp, pd] = await Promise.all([
+    const [mine, fr, sv, dc, sp, pd, bl] = await Promise.all([
       sb.from('items').select('*').eq('user_id', uid).order('position', { ascending: true, nullsFirst: false }).order('created_at'),
       sb.from('friendships').select('*').or(`requester.eq.${uid},addressee.eq.${uid}`),
       sb.from('saved').select('item_id, created_at, items(*)').eq('user_id', uid).order('created_at', { ascending: false }),
       sb.from('user_decos').select('*').eq('user_id', uid),
       sb.from('coin_spends').select('amount').eq('user_id', uid),
       sb.from('pendientes').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+      sb.from('blocks').select('blocked').eq('blocker', uid),
     ])
     setPend(Array.isArray(pd.data) ? pd.data : [])
+    // Bloqueados por mí: sus títulos y su teca no se muestran en el feed ni en amigos
+    const bset = new Set((bl.data || []).map((b) => b.blocked))
+    setBlocks(bl.data || [])
     setDecos(Array.isArray(dc.data) ? dc.data : [])
     setSpent(Array.isArray(sp.data) ? sp.data.reduce((a, x) => a + x.amount, 0) : 0)
     setItems(mine.data || [])
@@ -137,7 +143,7 @@ export default function App() {
     const friendIds = fs.filter((f) => f.status === 'accepted').map((f) => (f.requester === uid ? f.addressee : f.requester))
     if (friendIds.length) {
       const { data: fd } = await sb.from('items').select('*').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60)
-      setFeed(fd || [])
+      setFeed((fd || []).filter((x) => !bset.has(x.user_id)))
     } else setFeed([])
   }, [uid])
 
@@ -296,7 +302,7 @@ export default function App() {
   useEffect(() => { const f = () => { setSheet(null); setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)) }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f) }, [])
 
   const coins = useMemo(() => items.reduce((a, i) => a + (i.coins || 0), 0) + (profile?.bonus_coins || 0) - decos.reduce((a, d) => a + (d.price || 0), 0) - spent, [items, profile?.bonus_coins, decos, spent])
-  const friends = useMemo(() => friendships.filter((f) => f.status === 'accepted').map((f) => people[f.requester === uid ? f.addressee : f.requester]).filter(Boolean), [friendships, people, uid])
+  const friends = useMemo(() => friendships.filter((f) => f.status === 'accepted').map((f) => people[f.requester === uid ? f.addressee : f.requester]).filter((p) => p && !blocks.some((b) => b.blocked === p.id)), [friendships, people, uid, blocks])
   const incoming = useMemo(() => friendships.filter((f) => f.status === 'pending' && f.addressee === uid), [friendships, uid])
   // Novedad "Guardados": una vez, en una sesión sin otros tutoriales ni ventanas, y no a quien ya guardó algo.
   // Ver lleva a tu teca (Perfil). Apagada hasta que Cami diga (GUARD_NOVEDAD_ON en GuardadosNovedad.jsx).
@@ -322,7 +328,7 @@ export default function App() {
   const feedNuevo = feed.some((x) => new Date(x.created_at).getTime() > feedDesde)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -341,7 +347,7 @@ export default function App() {
 
   const screens = {
     lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
-    friend: <FriendTeca ctx={ctx} person={view.person} />, amigos: <AmigosLista ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />,
+    friend: <FriendTeca ctx={ctx} person={view.person} />, amigos: <AmigosLista ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />, bloqueados: <Bloqueados ctx={ctx} />,
     settings: <Settings ctx={ctx} />, privacy: <Privacy ctx={ctx} />, policy: <Policy ctx={ctx} />, terms: <Terms ctx={ctx} />, tecoins: <Tecoins ctx={ctx} />,
     install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />, desafio: <DesafioScreen ctx={ctx} />,
   }
