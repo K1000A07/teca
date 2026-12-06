@@ -148,6 +148,7 @@ function ReportesList({ users, say }) {
   const [reps, setReps] = useState(null)
   const [filtro, setFiltro] = useState('nuevo')
   const [error, setError] = useState(false)
+  const [confirmando, setConfirmando] = useState(null)
   const load = () => sb.from('reports').select('*, items(title, review)').order('created_at', { ascending: false }).limit(300)
     .then(({ data, error: e }) => (e ? setError(true) : setReps(data || [])))
   useEffect(() => { load() }, [])
@@ -159,7 +160,16 @@ function ReportesList({ users, say }) {
     if (e) { say?.('No se pudo guardar'); load() }
   }
 
-  if (error) return <p className="body">No se pudieron cargar. Si es la primera vez, falta correr <b>supabase/48_reportes_bloqueos.sql</b> en Supabase.</p>
+  // Quita el texto de la reseña (el título queda en el estante) y guarda el texto en el reporte
+  async function quitarResena(r) {
+    const { error: e } = await sb.rpc('admin_quitar_resena', { p_report: r.id })
+    if (e) return say?.('No se pudo quitar la reseña')
+    setConfirmando(null)
+    say?.('Reseña quitada. El título sigue en el estante')
+    load()
+  }
+
+  if (error) return <p className="body">No se pudieron cargar. Si es la primera vez, falta correr <b>supabase/48_reportes_bloqueos.sql</b> y <b>supabase/49_quitar_resena.sql</b> en Supabase.</p>
   if (reps === null) return <p className="body muted">Cargando…</p>
   const cuenta = (k) => reps.filter((r) => r.status === k).length
   const lista = reps.filter((r) => r.status === filtro)
@@ -181,7 +191,11 @@ function ReportesList({ users, say }) {
             </div>
             {r.kind === 'reseña' && r.items && <p className="body" style={{ margin: 0, fontSize: 15 }}><b>{r.items.title}</b>{r.items.review ? <> · “{r.items.review}”</> : null}</p>}
             <div style={{ fontSize: 13.5, fontWeight: 300 }}>Reportó <b style={{ fontWeight: 800 }}>{rep.name || 'Sin nombre'}</b>{rep.username ? ` · @${rep.username}` : ''} · sobre <b style={{ fontWeight: 800 }}>{tgt.name || 'Sin nombre'}</b>{tgt.username ? ` · @${tgt.username}` : ''}</div>
+            {r.kind === 'reseña' && r.resena_quitada && <p className="light" style={{ margin: 0, letterSpacing: '.04em', textTransform: 'none' }}>Reseña quitada: “{r.resena_quitada}”</p>}
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {r.kind === 'reseña' && r.item_id && r.items?.review && (confirmando === r.id
+                ? <><button className="chip lim" onClick={() => quitarResena(r)}>Confirmar: quitar reseña</button><button className="chip" onClick={() => setConfirmando(null)}>No</button></>
+                : <button className="chip" onClick={() => setConfirmando(r.id)}>Quitar reseña</button>)}
               {r.status !== 'revisado' && <button className="chip lim" onClick={() => setEstado(r, 'revisado')}>Revisado</button>}
               {r.status !== 'descartado' && <button className="chip" onClick={() => setEstado(r, 'descartado')}>Descartar</button>}
               {r.status !== 'nuevo' && <button className="chip" onClick={() => setEstado(r, 'nuevo')}>Volver a nuevo</button>}
