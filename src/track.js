@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { sb } from './supabase.js'
 
 // Cuenta cuántas veces se ve cada pantalla donde va a ir publicidad (ver supabase/21_impresiones.sql).
-// Espacios: conecta, sumaste, tecoins, buscador, detalle, eventos. Nunca interrumpe la app si falla.
+// Espacios: apertura, conecta, sumaste, tecoins, buscador, detalle, eventos. Nunca interrumpe la app si falla.
 const recent = {}
 export function track(space, uid) {
   if (!uid) return

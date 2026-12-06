@@ -15,6 +15,7 @@ import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
 import { saveOrigin } from './origin.js'
 import { reportDevice } from './device.js'
 import { AperturaAd, adsFor, pick as pickAd } from './ads.jsx'
+import { track } from './track.js'
 import { Shop } from './screens/Arrange.jsx'
 import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
 import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
@@ -59,6 +60,7 @@ export default function App() {
   useEffect(() => {
     if (!session) { if (session === null) setAperturaAd(null); return }
     if (location.pathname.startsWith('/admin')) { setAperturaAd(null); return }
+    track('apertura', session.user?.id) // cada vez que se abre la app = una vista posible de la pantalla de apertura
     let done = false
     const finish = (ad) => { if (done) return; done = true; clearTimeout(t); setAperturaAd(ad) }
     const t = setTimeout(() => finish(null), 2500)

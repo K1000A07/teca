@@ -3,6 +3,7 @@ import { sb } from '../supabase.js'
 
 // Pantallas donde va (o va a ir) publicidad, con el precio por mil de referencia (punto medio de cada rango, en US$)
 const SPACES = [
+  ['apertura', 'Pantalla de apertura (cada vez que se abre la app)', 25],
   ['conecta', 'Conecta · tarjeta grande en Descubrí', 20],
   ['sumaste', 'Hoja ¡Sumaste N tecoins!', 16],
   ['tecoins', 'Pantalla de Tecoins', 11],
@@ -63,7 +64,7 @@ export function ImpressionsPanel({ say }) {
               <tbody>{lines.map((l) => <tr key={l.k}><td><b>{l.label}</b></td><td>{num(l.imp)}</td><td>{num(l.ppl)}</td><td>{num(l.per, 1)}</td><td>{num(l.proj)}</td><td>{l.price == null ? <span className="muted">—</span> : num(l.price)}</td></tr>)}</tbody>
             </table>
           </div>
-          <p className="muted" style={{ fontSize: 13, marginTop: 10, maxWidth: 640 }}>“Por persona por mes” es lo que se ve cada persona activa, llevado a 30 días. La proyección multiplica eso por los usuarios que pongas arriba. Los US$ usan el punto medio del precio por mil de la presentación; es una estimación. Buscador y eventos todavía no existen en la app, por eso están en cero.</p>
+          <p className="muted" style={{ fontSize: 13, marginTop: 10, maxWidth: 640 }}>“Por persona por mes” es lo que se ve cada persona activa, llevado a 30 días. La proyección multiplica eso por los usuarios que pongas arriba. Los US$ usan el punto medio del precio por mil de la presentación; es una estimación. Eventos todavía no existe en la app, por eso está en cero. La apertura se cuenta desde el 6/12/2026.</p>
           <div style={{ marginTop: 14 }}><button className="btn" onClick={copy}>Copiar el reporte</button></div>
         </>)}
     </div>
