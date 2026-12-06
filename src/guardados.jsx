@@ -130,10 +130,10 @@ export function GuardadosMios({ ctx }) {
       <span style={{ position: 'absolute', left: 32, top: 11, opacity: .55 }}><Icon n="search" s={20} /></span>
       <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en tus guardados" aria-label="Buscar en tus guardados" style={{ paddingLeft: 40, height: 42, fontSize: 15 }} />
     </div>
-    {tipo !== 'movie' && <div className="seg" style={{ margin: '10px 20px 0' }}>{[['quiero', 'Para después'], ['leyendo', progName(tipo)]].map(([k, l]) => <button key={k} className={estV === k ? 'on' : ''} onClick={() => setEst(k)}>{l}</button>)}</div>}
-    <div className="row" style={{ gap: 6, padding: '10px 20px 4px' }}>
+    <div className="row" style={{ gap: 6, padding: '10px 20px 0' }}>
       {[['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${tipo === k ? 'on' : ''}`} onClick={() => setTipo(k)}>{l}</button>)}
     </div>
+    <div className="seg" style={{ margin: '10px 20px 4px' }}>{(tipo === 'movie' ? [['quiero', 'Para después']] : [['quiero', 'Para después'], ['leyendo', progName(tipo)]]).map(([k, l]) => <button key={k} className={estV === k ? 'on' : ''} onClick={() => setEst(k)}>{l}</button>)}</div>
     {lista.map((x) => (
       <div key={x.key} className="listrow" style={{ borderBottom: '1px solid var(--line)' }}>
         <button onClick={() => abrir(x)} className="row" style={{ flex: 1, minWidth: 0, gap: 12, border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit' }}>
@@ -224,10 +224,10 @@ export function GuardadosAmigoSheet({ ctx, person, data, kind: kind0, onClose })
   return (
     <Sheet onClose={onClose}>
       <h2 className="h" style={{ fontSize: 24, paddingRight: 40 }}>Guardados de {person.name}</h2>
-      {kind !== 'movie' && <div className="seg" style={{ marginTop: 14 }}>{[['quiero', 'Para después'], ['leyendo', progName(kind)]].map(([k, l]) => <button key={k} className={estV === k ? 'on' : ''} onClick={() => setEst(k)}>{l}</button>)}</div>}
-      <div className="row" style={{ gap: 6, marginTop: 10 }}>
+      <div className="row" style={{ gap: 6, marginTop: 14 }}>
         {[['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>{l}</button>)}
       </div>
+      <div className="seg" style={{ marginTop: 10 }}>{(kind === 'movie' ? [['quiero', 'Para después']] : [['quiero', 'Para después'], ['leyendo', progName(kind)]]).map(([k, l]) => <button key={k} className={estV === k ? 'on' : ''} onClick={() => setEst(k)}>{l}</button>)}</div>
       <div style={{ marginTop: 6 }}>
         {lista.map((x) => (
           <div key={x.key} className="row" style={{ gap: 10, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
