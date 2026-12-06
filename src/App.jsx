@@ -23,6 +23,7 @@ import { About } from './screens/About.jsx'
 import { Contact } from './screens/Contact.jsx'
 import { Importar } from './screens/Importar.jsx'
 import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
+import { GuardadosNovedadVentana, GuardCoach, GUARD_NOVEDAD_SEEN } from './screens/GuardadosNovedad.jsx'
 import { GoodreadsFechasVentana, FECHAS_SEEN } from './screens/GoodreadsFechasVentana.jsx'
 import { sinFechaEfectiva } from './importar.js'
 import { DesafioScreen, DesafioVentana, DesafioCompleto, desafioVentanaKey, desafioOkKey, fase, anotarme } from './screens/Desafio.jsx'
@@ -297,6 +298,24 @@ export default function App() {
   const coins = useMemo(() => items.reduce((a, i) => a + (i.coins || 0), 0) + (profile?.bonus_coins || 0) - decos.reduce((a, d) => a + (d.price || 0), 0) - spent, [items, profile?.bonus_coins, decos, spent])
   const friends = useMemo(() => friendships.filter((f) => f.status === 'accepted').map((f) => people[f.requester === uid ? f.addressee : f.requester]).filter(Boolean), [friendships, people, uid])
   const incoming = useMemo(() => friendships.filter((f) => f.status === 'pending' && f.addressee === uid), [friendships, uid])
+  // Novedad "Guardados": una vez, en una sesión sin otros tutoriales ni ventanas, y no a quien ya guardó algo.
+  // Ver lleva a Perfil con tres avisos cortos (Perfil › amigo › Perfil). Se puede repetir desde Ajustes.
+  const [guardV, setGuardV] = useState(false)
+  const [guardPaso, setGuardPaso] = useState(0)
+  const guardOk = !!profile && !seenNow.includes(GUARD_NOVEDAD_SEEN) && saved.length + pend.length === 0 && !ventana && !ventanaOk && !fechasV && !fechasOk && !desafioV && !desafioVOk && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  useEffect(() => {
+    if (!guardOk || guardV) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setGuardV(true) } }, 2600)
+    return () => clearTimeout(t)
+  }, [guardOk, guardV])
+  const guardSeen = useCallback(() => markSeen(GUARD_NOVEDAD_SEEN), [markSeen])
+  const guardVer = useCallback(() => { setGuardV(false); guardSeen(); setGuardPaso(1); tab('me') }, [guardSeen, tab])
+  const guardLater = useCallback(() => { setGuardV(false); guardSeen() }, [guardSeen])
+  const guardNext = useCallback(() => {
+    if (guardPaso === 1 && friends.length) { setGuardPaso(2); return go('friend', { person: friends[0] }) }
+    if (guardPaso === 2) { setGuardPaso(3); if (stack[stack.length - 1].s === 'friend') back(); return }
+    setGuardPaso(0)
+  }, [guardPaso, friends, go, back, stack])
   // Punto de Novedades: algo sin ver. Lo visto lo guarda la base (profiles.novedades_vistas); cuentas sin ese dato usan el alta.
   // Si la columna no está en la base todavía, queda el respaldo del navegador (teca.novvistas.<uid>)
   const lastSeen = Math.max(new Date(profile?.novedades_vistas || profile?.created_at || 0).getTime(), Number(uid ? localStorage.getItem(`teca.novvistas.${uid}`) || 0 : 0))
@@ -309,7 +328,7 @@ export default function App() {
   const feedNuevo = feed.some((x) => new Date(x.created_at).getTime() > feedDesde)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, verGuardados: () => { setGuardPaso(1); tab('me') }, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -345,6 +364,8 @@ export default function App() {
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
       {ventana && ventanaOk && <ImportVentana onLater={ventanaSeen} onImport={() => { ventanaSeen(); go('importar', { first: true }) }} />}
+      {guardV && <GuardadosNovedadVentana onVer={guardVer} onLater={guardLater} />}
+      {guardPaso > 0 && !sheet && <GuardCoach paso={guardPaso} onNext={guardNext} />}
       {fechasV && <GoodreadsFechasVentana onLater={fechasSeen} onImport={() => { fechasSeen(); go('importar') }} />}
       {desafioV && desafio && <DesafioVentana ctx={ctx} onLater={desafioVSeen} onJoin={() => { desafioVSeen(); anotarme(ctx) }} />}
       {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}

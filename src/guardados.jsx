@@ -105,6 +105,24 @@ export function GuardadosMios({ ctx }) {
   const estV = tipo === 'movie' ? 'quiero' : est
   const lista = all.filter((x) => x.kind === tipo && x.estado === estV && (!q || norm(x.title).includes(norm(q))))
   const terminar = (x) => ctx.openSheet({ t: 'add', prefill: x.src === 'saved' ? x.it : prefillOf(x.it), fromPend: x.src === 'saved' ? { table: 'saved', id: x.it.id } : { table: 'pendientes', id: x.it.id } })
+  // Empezar: pasa un guardado de Para después a Leyendo / Viendo (sin tecoins). Si venía de un amigo, sale de "saved" (el premio ya quedó pagado).
+  async function empezar(x) {
+    const it = x.it
+    const datos = { estado: 'leyendo', empezado_at: new Date().toISOString(), updated_at: new Date().toISOString() }
+    if (x.src === 'pend') {
+      const { data, error } = await sb.from('pendientes').update(datos).eq('id', it.id).select().single()
+      if (error) return ctx.say('No se pudo empezar')
+      ctx.setPend((xs) => xs.map((p) => (p.id === it.id ? data : p)))
+    } else {
+      const { kind, title, creator, year, cover_url, pages, seasons, genre } = it
+      const { data, error } = await sb.from('pendientes').insert({ user_id: ctx.uid, kind, title, creator, year, cover_url, pages, seasons, genre, ...datos }).select().single()
+      if (error) return ctx.say('No se pudo empezar')
+      await sb.from('saved').delete().eq('user_id', ctx.uid).eq('item_id', it.id)
+      ctx.setSaved((ss) => ss.filter((s) => s.id !== it.id))
+      ctx.setPend((xs) => [data, ...xs])
+    }
+    ctx.say(x.kind === 'show' ? 'Pasó a Viendo' : 'Pasó a Leyendo')
+  }
   const abrir = (x) => x.src === 'saved' ? ctx.openSheet({ t: 'detail', it: x.it }) : setAbierto(x.it)
   return (<>
     <div className="pad" style={{ paddingTop: 20 }}><h2 className="h" style={{ fontSize: 24 }}>Guardados</h2></div>
@@ -123,6 +141,7 @@ export function GuardadosMios({ ctx }) {
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.title}</div>
             <div className="light" style={{ marginTop: 3, letterSpacing: '.12em' }}>{KINDS[x.kind].label}{x.src === 'saved' && ctx.people[x.it.user_id] ? ` · por ${ctx.people[x.it.user_id].name}` : ''}</div></div>
         </button>
+        {x.estado === 'quiero' && x.kind !== 'movie' && <button onClick={() => empezar(x)} style={{ flex: 'none', border: 0, borderRadius: 999, background: 'var(--cell)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', padding: '7px 12px', fontWeight: 800, fontSize: 12.5, color: 'var(--ink)', marginRight: 8 }}>{x.kind === 'show' ? 'Empezar a ver' : 'Empezar'}</button>}
         <RoundBtn label="Marcar como terminado" onClick={() => terminar(x)}><Icon n="dtick" s={22} w={2} /></RoundBtn>
       </div>
     ))}
