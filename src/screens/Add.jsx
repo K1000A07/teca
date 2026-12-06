@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { useImpression } from '../track.js'
-import { Coin, Cover, Icon, Sheet, Stars } from '../ui.jsx'
+import { Coin, Cover, Icon, Sheet, Stars, Teca } from '../ui.jsx'
 import { buzz, confetti } from '../fx.js'
 import { DesafioSumaste, fase } from './Desafio.jsx'
 import { AdSlot } from '../ads.jsx'
-import { GENRES, KINDS, KIND_ORDER, PLATFORMS, coinsFor, genreList, searchTitles } from '../lib.js'
+import { GENRES, KINDS, KIND_ORDER, PLATFORMS, coinsFor, genreList, searchTitles, estrenoPendiente, fmtEstreno } from '../lib.js'
 
 async function shrinkKeep(file, max) {
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file) })
@@ -146,6 +146,12 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 46, letterSpacing: '-0.05em' }}>+{done.coins + extra} <Coin s={42} /></div>
         <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.coins + extra} tecoins!</h2>
         <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu {KINDS[done.kind].teca}<span className="serif">teca</span>.{extra > 0 && <><br />{done.coins} por cargarl{done.kind === 'movie' ? 'a' : 'o'} y {extra} por el desafío.</>}</p>
+        {estrenoPendiente(done) && (
+          <div style={{ marginTop: 16, background: 'var(--cell)', borderRadius: 18, padding: '14px 16px', textAlign: 'left' }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Todavía no llegó a los cines</div>
+            <div style={{ fontWeight: 300, fontSize: 14, marginTop: 3 }}>Se estrena en Argentina el {fmtEstreno(estrenoPendiente(done))}. La podés tener en tu <Teca />, pero suma al ranking ese día.</div>
+          </div>
+        )}
         {desafioUp && <DesafioSumaste up={desafioUp} />}
         <AdSlot place="sumaste" style={{ marginTop: 18 }} />
         <div style={{ marginTop: 22 }}><button className="btn" onClick={onClose}>Ver mi {KINDS[done.kind].teca}teca</button></div>

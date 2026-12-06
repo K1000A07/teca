@@ -301,7 +301,12 @@ export default function App() {
   // Si la columna no está en la base todavía, queda el respaldo del navegador (teca.novvistas.<uid>)
   const lastSeen = Math.max(new Date(profile?.novedades_vistas || profile?.created_at || 0).getTime(), Number(uid ? localStorage.getItem(`teca.novvistas.${uid}`) || 0 : 0))
   const sinVer = (x) => new Date(x.created_at).getTime() > lastSeen
-  const hasNews = incoming.length > 0 || feed.some(sinVer) || saveRewards.some(sinVer) || refs.some(sinVer) || avisos.some(sinVer)
+  const hasNews = incoming.length > 0 || saveRewards.some(sinVer) || refs.some(sinVer) || avisos.some(sinVer)
+  // Lo que suben tus amigos no va a Novedades: solo prende el punto de Amigos en la barra de abajo hasta que entrás a verlo
+  const [feedVisto, setFeedVisto] = useState(0)
+  useEffect(() => { const f = () => setFeedVisto((n) => n + 1); window.addEventListener('teca-feedseen', f); return () => window.removeEventListener('teca-feedseen', f) }, [])
+  const feedDesde = Math.max(Number(localStorage.getItem('teca.feedseen') || 0), new Date(profile?.created_at || 0).getTime(), feedVisto * 0)
+  const feedNuevo = feed.some((x) => new Date(x.created_at).getTime() > feedDesde)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
   const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
@@ -331,7 +336,7 @@ export default function App() {
   return (
     <div className="app">
       {screens[view.s] || screens.lib}
-      {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: hasNews }} />}
+      {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: hasNews || feedNuevo }} />}
       {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} fromPend={sheet.fromPend} onClose={() => setSheet(null)} />}
       {sheet?.t === 'detail' && <Detail ctx={ctx} it={sheet.it} list={sheet.list} onClose={() => setSheet(null)} />}
       {sheet?.t === 'install' && <InstallSheet onClose={() => setSheet(null)} />}

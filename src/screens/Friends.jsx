@@ -86,7 +86,7 @@ export function Friends({ ctx }) {
   const week = Date.now() - 7 * 864e5
   const posts = ctx.feed.filter((i) => filter === 'all' ? true : filter === 'week' ? new Date(i.created_at).getTime() > week : i.kind === filter)
   const lastSeen = Number(localStorage.getItem('teca.feedseen') || 0)
-  useEffect(() => () => { localStorage.setItem('teca.feedseen', Date.now()) }, [])
+  useEffect(() => () => { localStorage.setItem('teca.feedseen', Date.now()); window.dispatchEvent(new Event('teca-feedseen')) }, [])
   return (
     <div>
       <TopBar title="Conecta" ctx={ctx} coins={false} />
@@ -236,7 +236,6 @@ const destinoAviso = (url = '') =>
 export function Notifications({ ctx }) {
   async function accept(f) { await sb.from('friendships').update({ status: 'accepted' }).eq('id', f.id); ctx.say('¡Ahora son amigos!'); ctx.reload() }
   async function reject(f) { await sb.from('friendships').delete().eq('id', f.id); ctx.reload() }
-  const recent = ctx.feed.slice(0, 15)
   const refs = ctx.refs || []
   // Lima = todavía no lo viste (llegó después de tu última visita a Novedades)
   const sinVer = (x) => new Date(x.created_at).getTime() > (ctx.novedadesDesde || 0)
@@ -265,7 +264,7 @@ export function Notifications({ ctx }) {
         </div>) })}
       {(ctx.avisos || []).map((a) => (
         <button key={'a' + a.id} className="listrow" onClick={() => ctx.tab(destinoAviso(a.url))} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
-          <span style={{ flex: 'none', width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 20, background: a.tipo === 'sube' ? 'var(--lim)' : 'var(--cell)' }}>{a.tipo === 'sube' ? '🏆' : '👀'}</span>
+          <span style={{ flex: 'none', width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 20, background: a.tipo === 'sube' ? 'var(--lim)' : a.tipo === 'pendiente' ? 'var(--cell)' : 'var(--cell)' }}>{a.tipo === 'sube' ? '🏆' : a.tipo === 'pendiente' ? '🎬' : '👀'}</span>
           <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{a.title}</b><div style={{ marginTop: 2 }}>{a.body}</div><div className="light" style={{ marginTop: 4 }}>{timeAgo(a.created_at)}</div></div>
         </button>))}
       {refs.map((r) => { const p = ctx.people[r.new_user]; return (
@@ -279,11 +278,7 @@ export function Notifications({ ctx }) {
           <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> guardó <b style={{ fontWeight: 800 }}>{r.title}</b> de tu {KINDS[r.kind]?.teca || ''}teca<div className="light" style={{ marginTop: 4 }}>ganaste 2 tecoins · {timeAgo(r.created_at)}</div></div>
           <span className="row" style={{ gap: 4, fontWeight: 800 }}>+2 <Coin s={16} /></span>
         </button>) })}
-      {recent.map((it) => { const p = ctx.people[it.user_id]; return (
-        <button key={it.id} className="listrow" style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left' }} onClick={() => ctx.openSheet({ t: 'detail', it })}>
-          <span onClick={(e) => { if (!p) return; e.stopPropagation(); ctx.go('friend', { person: p }) }}><Avatar p={p} s={42} /></span><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name}</b> sumó <b style={{ fontWeight: 800 }}>{it.title}</b> a su {KINDS[it.kind].teca}teca<div className="light" style={{ marginTop: 4 }}>{timeAgo(it.created_at)}</div></div>
-        </button>) })}
-      {!ctx.incoming.length && !recent.length && !refs.length && !(ctx.saveRewards || []).length && !(ctx.avisos || []).length && <p className="pad body muted">No hay novedades por ahora.</p>}
+      {!ctx.incoming.length && !refs.length && !(ctx.saveRewards || []).length && !(ctx.avisos || []).length && <p className="pad body muted">No hay novedades por ahora.</p>}
     </div>
   )
 }

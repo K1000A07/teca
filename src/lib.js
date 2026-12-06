@@ -191,3 +191,12 @@ export async function fetchAllRows(make, max = 200000) {
   }
   return out
 }
+
+// Película que todavía no se estrenó en cines de Argentina: devuelve la fecha (AAAA-MM-DD) o null.
+// La fecha la pone la base (supabase/47_estrenos_ar.sql). Mientras sea posterior a hoy, no suma al ranking.
+export function estrenoPendiente(it) {
+  if (!it || it.kind !== 'movie' || !it.estreno_ar) return null
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' })
+  return String(it.estreno_ar).slice(0, 10) > hoy ? String(it.estreno_ar).slice(0, 10) : null
+}
+export const fmtEstreno = (d) => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })

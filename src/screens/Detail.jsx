@@ -4,7 +4,7 @@ import { toggleSave as saveIt } from '../save.js'
 import { sb } from '../supabase.js'
 import { track } from '../track.js'
 import { Avatar, Cover, Icon, Sheet, Stars } from '../ui.jsx'
-import { KINDS, fmtDate, genreLabels } from '../lib.js'
+import { KINDS, fmtDate, genreLabels, estrenoPendiente } from '../lib.js'
 import { AddSheet } from './Add.jsx'
 
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
@@ -126,7 +126,7 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
       <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 18px' }}><div style={{ transform: 'rotate(-3deg)' }}><Cover it={current} w={108} /></div></div>
       <h2 className="h" style={{ fontSize: 32 }}>{current.title}</h2>
       <div className="between" style={{ marginTop: 8 }}><span className="light">{[current.creator, current.year].filter(Boolean).join(' · ')}</span><Stars n={current.stars || 0} s={17} /></div>
-      <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 6 }}>{genreLabels(current.genre).map((g) => <span key={g} className="chip">{g}</span>)}{meta.length > 0 && <span className="chip">{meta.join(' · ')}</span>}</div>
+      <div className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 6 }}>{genreLabels(current.genre).map((g) => <span key={g} className="chip">{g}</span>)}{meta.length > 0 && <span className="chip">{meta.join(' · ')}</span>}{estrenoPendiente(current) && <span className="chip lim">se estrena en Argentina el {fmtDate(estrenoPendiente(current))}</span>}</div>
       {mine && (
         <div className="row" style={{ marginTop: 14, justifyContent: 'space-between', background: 'var(--cell)', borderRadius: 99, padding: '6px 6px 6px 16px' }}>
           <span style={{ fontSize: 14, fontWeight: 300 }}>{current.kind === 'book' ? 'Lo leíste' : 'La viste'} <b style={{ fontWeight: 800 }}>{vistas}</b> {vistas === 1 ? 'vez' : 'veces'}</span>
