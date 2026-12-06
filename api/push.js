@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   const r = await rpc('admin_push_targets', token)
   if (!r.ok) return res.status(403).json({ error: 'No autorizado' })
   const subs = await r.json()
-  webpush.setVapidDetails('mailto:hola@teca.app', VAPID_PUBLIC, process.env.VAPID_PRIVATE_KEY)
+  webpush.setVapidDetails('mailto:contactoappteca@gmail.com', VAPID_PUBLIC, process.env.VAPID_PRIVATE_KEY)
   const payload = JSON.stringify({ title: String(title).slice(0, 80), body: String(body || '').slice(0, 200), url: url || '/app' })
   let sent = 0, gone = 0
   await Promise.all(subs.map(async (s) => {
