@@ -14,7 +14,7 @@ export function Ranking({ ctx }) {
   }, [period, ctx.items.length])
   const name = (r) => (r.id === ctx.uid ? 'Vos' : r.name)
   // Las personas que bloqueaste no aparecen en el ranking
-  const visibles = (rows || []).filter((r) => !(ctx.blocks || []).some((b) => b.blocked === r.id))
+  const visibles = (rows || []).filter((r) => !(ctx.blocks || []).some((b) => b.blocked === r.id) && !(ctx.suspendidas || []).includes(r.id))
   const top = visibles.slice(0, 3)
   const rest = visibles.slice(3)
   const open = (r) => (r.id === ctx.uid ? ctx.tab('me') : ctx.go('friend', { person: r }))

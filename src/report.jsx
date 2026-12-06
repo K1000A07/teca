@@ -88,6 +88,18 @@ export function BlockSheet({ ctx, person, onClose, onDone }) {
   )
 }
 
+// Pantalla de una cuenta suspendida: lo único que ve la persona, con el motivo
+export function Suspendida({ profile }) {
+  return (
+    <div className="pad" style={{ paddingTop: 70 }}>
+      <h1 className="h" style={{ fontSize: 34 }}>Tu cuenta está suspendida</h1>
+      <p className="body" style={{ marginTop: 14 }}>Motivo: {profile.suspendida_motivo || 'no cumple las reglas de convivencia de teca'}.</p>
+      <p className="body muted" style={{ marginTop: 10 }}>Mientras dure, no podés usar teca y tus títulos no los ven otras personas. Si creés que es un error, escribinos a contactoappteca@gmail.com.</p>
+      <button className="btn white" style={{ marginTop: 24 }} onClick={() => sb.auth.signOut()}>Cerrar sesión</button>
+    </div>
+  )
+}
+
 // Ajustes › Usuarios bloqueados: lista y desbloquear
 export function Bloqueados({ ctx }) {
   const [rows, setRows] = useState(null)

@@ -149,8 +149,13 @@ function ReportesList({ users, say }) {
   const [filtro, setFiltro] = useState('nuevo')
   const [error, setError] = useState(false)
   const [confirmando, setConfirmando] = useState(null)
-  const load = () => sb.from('reports').select('*, items(title, review)').order('created_at', { ascending: false }).limit(300)
-    .then(({ data, error: e }) => (e ? setError(true) : setReps(data || [])))
+  const [sus, setSus] = useState([])
+  const [suspendiendo, setSuspendiendo] = useState(null)
+  const load = () => {
+    sb.rpc('cuentas_suspendidas').then(({ data }) => setSus(Array.isArray(data) ? data : []))
+    return sb.from('reports').select('*, items(title, review)').order('created_at', { ascending: false }).limit(300)
+      .then(({ data, error: e }) => (e ? setError(true) : setReps(data || [])))
+  }
   useEffect(() => { load() }, [])
   const byId = Object.fromEntries((users || []).map((u) => [u.id, u]))
 
@@ -169,7 +174,16 @@ function ReportesList({ users, say }) {
     load()
   }
 
-  if (error) return <p className="body">No se pudieron cargar. Si es la primera vez, falta correr <b>supabase/48_reportes_bloqueos.sql</b> y <b>supabase/49_quitar_resena.sql</b> en Supabase.</p>
+  // Suspender o reactivar la cuenta de la persona (le llega un aviso con el motivo)
+  async function cambiarSuspension(r, on, motivo) {
+    const { error: e } = await sb.rpc('admin_suspender', { p_user: r.target_user, p_on: on, p_motivo: motivo || null })
+    if (e) return say?.('No se pudo cambiar la suspensión')
+    setSuspendiendo(null)
+    say?.(on ? 'Cuenta suspendida. Le llegó el aviso' : 'Cuenta reactivada. Le llegó el aviso')
+    load()
+  }
+
+  if (error) return <p className="body">No se pudieron cargar. Si es la primera vez, falta correr <b>supabase/48_reportes_bloqueos.sql</b>, <b>49_quitar_resena.sql</b> y <b>50_suspension_y_avisos.sql</b> en Supabase.</p>
   if (reps === null) return <p className="body muted">Cargando…</p>
   const cuenta = (k) => reps.filter((r) => r.status === k).length
   const lista = reps.filter((r) => r.status === filtro)
@@ -196,6 +210,15 @@ function ReportesList({ users, say }) {
               {r.kind === 'reseña' && r.item_id && r.items?.review && (confirmando === r.id
                 ? <><button className="chip lim" onClick={() => quitarResena(r)}>Confirmar: quitar reseña</button><button className="chip" onClick={() => setConfirmando(null)}>No</button></>
                 : <button className="chip" onClick={() => setConfirmando(r.id)}>Quitar reseña</button>)}
+              {r.target_user && (sus.includes(r.target_user)
+                ? <button className="chip" onClick={() => cambiarSuspension(r, false)}>Reactivar cuenta</button>
+                : suspendiendo?.id === r.id
+                  ? <span className="row" style={{ gap: 8, flexWrap: 'wrap', width: '100%' }}>
+                      <input value={suspendiendo.motivo} onChange={(e) => setSuspendiendo({ id: r.id, motivo: e.target.value })} placeholder="Motivo que va a ver la persona" style={{ flex: 1, minWidth: 200, font: 'inherit', padding: '8px 14px', borderRadius: 99, border: 0, boxShadow: 'inset 0 0 0 1.5px var(--ink)' }} />
+                      <button className="chip lim" onClick={() => cambiarSuspension(r, true, suspendiendo.motivo)}>Confirmar suspensión</button>
+                      <button className="chip" onClick={() => setSuspendiendo(null)}>No</button>
+                    </span>
+                  : <button className="chip" onClick={() => setSuspendiendo({ id: r.id, motivo: 'no cumple las reglas de convivencia de teca' })}>Suspender cuenta</button>)}
               {r.status !== 'revisado' && <button className="chip lim" onClick={() => setEstado(r, 'revisado')}>Revisado</button>}
               {r.status !== 'descartado' && <button className="chip" onClick={() => setEstado(r, 'descartado')}>Descartar</button>}
               {r.status !== 'nuevo' && <button className="chip" onClick={() => setEstado(r, 'nuevo')}>Volver a nuevo</button>}

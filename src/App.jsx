@@ -20,7 +20,7 @@ import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
 import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
 import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
-import { Bloqueados } from './report.jsx'
+import { Bloqueados, Suspendida } from './report.jsx'
 import { Contact } from './screens/Contact.jsx'
 import { Importar } from './screens/Importar.jsx'
 import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
@@ -75,6 +75,8 @@ export default function App() {
   const [people, setPeople] = useState({})
   const [feed, setFeed] = useState([])
   const [blocks, setBlocks] = useState([])
+  const [avisosTeca, setAvisosTeca] = useState([])
+  const [suspendidas, setSuspendidas] = useState([])
   const [saved, setSaved] = useState([])
   const [pend, setPend] = useState([])
   const [stack, setStack] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t === 'news' ? [{ s: 'friends' }, { s: 'news' }] : [{ s: ['friends', 'rank', 'me', 'clubs'].includes(t) ? t : 'lib' }] })
@@ -116,7 +118,7 @@ export default function App() {
     if (!uid) return
     // Decos de regalo teca: la base las da solo antes del lanzamiento en las tiendas y una vez por persona
     if (!giftClaimed.current) { giftClaimed.current = true; await sb.rpc('reclamar_regalo_teca').then(() => {}, () => {}) }
-    const [mine, fr, sv, dc, sp, pd, bl] = await Promise.all([
+    const [mine, fr, sv, dc, sp, pd, bl, av, sus] = await Promise.all([
       sb.from('items').select('*').eq('user_id', uid).order('position', { ascending: true, nullsFirst: false }).order('created_at'),
       sb.from('friendships').select('*').or(`requester.eq.${uid},addressee.eq.${uid}`),
       sb.from('saved').select('item_id, created_at, items(*)').eq('user_id', uid).order('created_at', { ascending: false }),
@@ -124,11 +126,17 @@ export default function App() {
       sb.from('coin_spends').select('amount').eq('user_id', uid),
       sb.from('pendientes').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
       sb.from('blocks').select('blocked').eq('blocker', uid),
+      sb.from('avisos_usuario').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
+      sb.rpc('cuentas_suspendidas'),
     ])
     setPend(Array.isArray(pd.data) ? pd.data : [])
     // Bloqueados por mí: sus títulos y su teca no se muestran en el feed ni en amigos
-    const bset = new Set((bl.data || []).map((b) => b.blocked))
+    // Y las cuentas suspendidas: no aparecen en el feed ni en amigos
+    const suspIds = Array.isArray(sus.data) ? sus.data : []
+    const bset = new Set([...(bl.data || []).map((b) => b.blocked), ...suspIds])
     setBlocks(bl.data || [])
+    setSuspendidas(suspIds)
+    setAvisosTeca(av.data || [])
     setDecos(Array.isArray(dc.data) ? dc.data : [])
     setSpent(Array.isArray(sp.data) ? sp.data.reduce((a, x) => a + x.amount, 0) : 0)
     setItems(mine.data || [])
@@ -302,7 +310,7 @@ export default function App() {
   useEffect(() => { const f = () => { setSheet(null); setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)) }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f) }, [])
 
   const coins = useMemo(() => items.reduce((a, i) => a + (i.coins || 0), 0) + (profile?.bonus_coins || 0) - decos.reduce((a, d) => a + (d.price || 0), 0) - spent, [items, profile?.bonus_coins, decos, spent])
-  const friends = useMemo(() => friendships.filter((f) => f.status === 'accepted').map((f) => people[f.requester === uid ? f.addressee : f.requester]).filter((p) => p && !blocks.some((b) => b.blocked === p.id)), [friendships, people, uid, blocks])
+  const friends = useMemo(() => friendships.filter((f) => f.status === 'accepted').map((f) => people[f.requester === uid ? f.addressee : f.requester]).filter((p) => p && !blocks.some((b) => b.blocked === p.id) && !suspendidas.includes(p.id)), [friendships, people, uid, blocks, suspendidas])
   const incoming = useMemo(() => friendships.filter((f) => f.status === 'pending' && f.addressee === uid), [friendships, uid])
   // Novedad "Guardados": una vez, en una sesión sin otros tutoriales ni ventanas, y no a quien ya guardó algo.
   // Ver lleva a tu teca (Perfil). Apagada hasta que Cami diga (GUARD_NOVEDAD_ON en GuardadosNovedad.jsx).
@@ -328,7 +336,7 @@ export default function App() {
   const feedNuevo = feed.some((x) => new Date(x.created_at).getTime() > feedDesde)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, avisosTeca, setAvisosTeca, suspendidas, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -344,6 +352,7 @@ export default function App() {
   if (intro || session === undefined || (session && profile === undefined) || (session && aperturaAd === undefined)) return <Intro />
   if (!session) return <div className="app"><Login say={say} initialMode={enterMode === 'in' || enterMode === 'up' ? enterMode : entered} /><Toast msg={toast} /></div>
   if (!profile) return <div className="app"><ProfileSetup ctx={ctx} /><Toast msg={toast} /></div>
+  if (profile.suspendida) return <div className="app"><Suspendida profile={profile} /></div>
 
   const screens = {
     lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,

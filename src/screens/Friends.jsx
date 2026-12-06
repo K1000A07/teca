@@ -360,6 +360,12 @@ export function Notifications({ ctx }) {
   return (
     <div>
       <Back onBack={ctx.back} title="Novedades" />
+      {(ctx.avisosTeca || []).filter((a) => !a.leido).map((a) => (
+        <div key={a.id} className="listrow" style={{ background: 'var(--cell)' }}>
+          <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>Aviso de teca</b><div style={{ marginTop: 3 }}>{a.texto}</div></div>
+          <button className="chip lim" onClick={() => { sb.from('avisos_usuario').update({ leido: true }).eq('id', a.id).then(({ error }) => { if (!error) ctx.setAvisosTeca?.((xs) => xs.map((x) => (x.id === a.id ? { ...x, leido: true } : x))) }) }}>Entendido</button>
+        </div>
+      ))}
       {ctx.incoming.map((f) => { const p = ctx.people[f.requester]; return (
         <div key={f.id} className="listrow" style={{ background: 'var(--cell)' }}>
           <Avatar p={p} s={42} /><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name}</b> quiere ser tu amigo<div className="light" style={{ marginTop: 4 }}>{timeAgo(f.created_at)}</div></div>
