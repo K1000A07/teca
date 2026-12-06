@@ -21,8 +21,8 @@ export function MasMenu({ ctx, person, item, kind = 'persona', onDone }) {
   return (
     <>
       <div style={{ position: 'relative', flex: 'none' }}>
-        <button className="iconbtn" aria-label="Más opciones" aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
-          style={{ width: 34, height: 34, fontSize: 18, fontWeight: 800, letterSpacing: '0.1em' }}>⋯</button>
+        <button aria-label="Más opciones" aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
+          style={{ border: 0, background: 'none', padding: '2px 4px', fontSize: 20, fontWeight: 800, lineHeight: 1, letterSpacing: '0.08em', color: 'var(--ink)', cursor: 'pointer' }}>⋯</button>
         {open && (<>
           <div onClick={(e) => { e.stopPropagation(); setOpen(false) }} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
           <div role="menu" style={{ position: 'absolute', right: 0, top: 40, zIndex: 41, background: '#fff', borderRadius: 16, boxShadow: 'inset 0 0 0 1.5px var(--ink)', minWidth: 210, overflow: 'hidden' }}>
