@@ -141,7 +141,7 @@ export function GuardadosMios({ ctx }) {
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.title}</div>
             <div className="light" style={{ marginTop: 3, letterSpacing: '.12em' }}>{KINDS[x.kind].label}{x.src === 'saved' && ctx.people[x.it.user_id] ? ` · por ${ctx.people[x.it.user_id].name}` : ''}</div></div>
         </button>
-        {x.estado === 'quiero' && x.kind !== 'movie' && <button onClick={() => empezar(x)} style={{ flex: 'none', border: 0, borderRadius: 999, background: 'var(--cell)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', padding: '7px 12px', fontWeight: 800, fontSize: 12.5, color: 'var(--ink)', marginRight: 8 }}>{x.kind === 'show' ? 'Empezar a ver' : 'Empezar'}</button>}
+        {x.estado === 'quiero' && x.kind !== 'movie' && <button onClick={() => empezar(x)} style={{ flex: 'none', border: 0, borderRadius: 999, background: 'var(--cell)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', padding: '7px 12px', fontWeight: 800, fontSize: 12.5, color: 'var(--ink)', marginRight: 8 }}>Empezar</button>}
         <RoundBtn label="Marcar como terminado" onClick={() => terminar(x)}><Icon n="dtick" s={22} w={2} /></RoundBtn>
       </div>
     ))}
