@@ -1,8 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import celu from '../landing/celu.html?raw'
 import compu from '../landing/compu.html?raw'
+import { FAQ, SITE, TITLE, DESC } from '../landing/faq'
 
 const W = { celu: 490, compu: 1900 }
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+
+function faqHtml(kind) {
+  const c = kind === 'celu'
+  const title = `<div role="heading" aria-level="2" style="font-family: 'Bricolage Grotesque', Archivo, sans-serif; font-weight: 800; font-size: ${c ? 42 : 76}px; line-height: ${c ? '.92' : '.9'}; letter-spacing: ${c ? '-0.045em' : '-0.05em'}">Preguntas frecuentes.</div>`
+  const cards = FAQ.map(([q, a]) => `<div style="background: #E3EDFB; border-radius: ${c ? 26 : 34}px; padding: ${c ? 22 : 34}px"><div role="heading" aria-level="3" style="font-weight: 800; font-size: ${c ? 21 : 30}px; letter-spacing: -0.04em; line-height: 1.05">${esc(q)}</div><div style="font-weight: 300; font-size: ${c ? 14.5 : 17}px; line-height: ${c ? 1.4 : 1.45}; margin-top: ${c ? 8 : 12}px">${esc(a)}</div></div>`).join('')
+  const grid = c ? `display: flex; flex-direction: column; gap: 14px; margin-top: 24px` : `display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 40px`
+  return `<div style="padding: ${c ? '60px 34px 0' : '110px 260px 0'}">${title}<div style="${grid}">${cards}</div></div>`
+}
+
+function setHead(tag, attrs, id) {
+  let el = document.head.querySelector(`[data-seo="${id}"]`)
+  if (!el) { el = document.createElement(tag); el.setAttribute('data-seo', id); document.head.appendChild(el) }
+  Object.entries(attrs).forEach(([k, v]) => { if (k === 'text') el.textContent = v; else el.setAttribute(k, v) })
+}
 const words = ['biblio', 'filmo', 'video']
 const toasts = [['Sofi guardó Harry Potter en tu biblioteca', '+2 tecoins', 0, 0], ['Juli ya vio Interestelar', '', 1, 1], ['Mica terminó The Bear, temporada 3', 'En tu videoteca · +20 tecoins', 0, 0]]
 
@@ -16,15 +32,24 @@ function vals(t, celu) {
 export default function Landing({ onEnter }) {
   const [vw, setVw] = useState(window.innerWidth)
   const box = useRef(null)
+  const [h, setH] = useState(0)
   const kind = vw < 760 ? 'celu' : 'compu'
   const scale = kind === 'celu' ? vw / W.celu : Math.min(vw / W.compu, 1)
 
   useEffect(() => { const f = () => setVw(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
-  useEffect(() => { document.title = 'teca · Tu biblioteca de bolsillo' }, [])
+  useEffect(() => {
+    const prev = document.title
+    document.title = TITLE
+    setHead('link', { rel: 'canonical', href: SITE }, 'canonical')
+    setHead('script', { type: 'application/ld+json', text: JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }) }, 'faq')
+    return () => { document.title = prev; document.head.querySelectorAll('[data-seo]').forEach((n) => n.remove()) }
+  }, [])
 
   useEffect(() => {
     const root = box.current
-    root.innerHTML = (kind === 'celu' ? celu : compu).replace(/^(\s*<div style="position: relative; width: )\d+px/, '$1' + W[kind] + 'px')
+    root.innerHTML = (kind === 'celu' ? celu : compu).replace('<!--FAQ-->', faqHtml(kind)).replace(/^(\s*<div style="position: relative; width: )\d+px/, '$1' + W[kind] + 'px')
+    const page = root.firstElementChild, measure = () => setH(page.offsetHeight)
+    measure(); const ro = 'ResizeObserver' in window ? new ResizeObserver(measure) : null; ro?.observe(page); document.fonts?.ready.then(measure)
     const sNodes = [...root.querySelectorAll('[data-s]')], tNodes = [...root.querySelectorAll('[data-t]')]
     const fill = (str, v) => str.replace(/\[\[(\w+)\]\]/g, (_, k) => v[k])
     let t = 0
@@ -36,7 +61,7 @@ export default function Landing({ onEnter }) {
     // Aparecen al hacer scroll
     let io
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
-      const top = [...root.firstElementChild.children].slice(1)
+      const top = [...root.firstElementChild.children].slice(1, -1)
       const targets = []
       top.forEach((sec) => {
         const kids = [...sec.children]
@@ -54,7 +79,7 @@ export default function Landing({ onEnter }) {
         io.observe(n)
       })
     }
-    return () => { clearInterval(id); io?.disconnect() }
+    return () => { clearInterval(id); io?.disconnect(); ro?.disconnect() }
   }, [kind])
 
   const click = (e) => {
@@ -72,10 +97,10 @@ export default function Landing({ onEnter }) {
     }
   }
 
-  const h = kind === 'celu' ? 2640 : 2560
+  const hh = h || (kind === 'celu' ? 3300 : 3200)
   return (
-    <div style={{ width: '100%', height: h * scale, overflow: 'hidden', background: '#fff', display: 'flex', justifyContent: 'center' }}>
-      <div ref={box} onClick={click} style={{ width: W[kind], height: h, flex: 'none', transform: `scale(${scale})`, transformOrigin: 'top center' }} />
+    <div style={{ width: '100%', height: hh * scale, overflow: 'hidden', background: '#fff', display: 'flex', justifyContent: 'center' }}>
+      <div ref={box} onClick={click} style={{ width: W[kind], height: hh, flex: 'none', transform: `scale(${scale})`, transformOrigin: 'top center' }} />
     </div>
   )
 }

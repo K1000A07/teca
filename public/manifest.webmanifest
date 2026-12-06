@@ -1,8 +1,8 @@
 {
   "name": "teca",
   "short_name": "teca",
-  "description": "Tu biblioteca de bolsillo. Libros, pelis y series para compartir con amigos.",
-  "lang": "es",
+  "description": "Registrá los libros, pelis y series que leés y mirás, puntuálos y compartí tu estante con tus amigos. Gratis, en tu celu en 10 segundos.",
+  "lang": "es-AR",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

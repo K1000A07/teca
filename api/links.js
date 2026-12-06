@@ -41,7 +41,7 @@ async function regalo(req, res) {
 <meta property="og:url" content="${origin}/regalo/${code}">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{localStorage.setItem('teca.gift',${JSON.stringify(code)})}catch(e){}</script>`
-  html = html.replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, '').replace('<title>teca</title>', `<title>${esc(title)}</title>${meta}`)
+  html = html.replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, '').replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>${meta}`)
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
   res.setHeader('Cache-Control', 's-maxage=300')
   res.status(200).send(html)
@@ -71,7 +71,7 @@ async function ref(req, res) {
 <meta property="og:url" content="${origin}/r/${user}">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{localStorage.setItem('teca.ref',${JSON.stringify(user)})}catch(e){}</script>`
-  html = html.replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, '').replace('<title>teca</title>', `<title>${esc(title)}</title>${meta}`)
+  html = html.replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, '').replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>${meta}`)
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
   res.setHeader('Cache-Control', 's-maxage=300')
   res.status(200).send(html)
