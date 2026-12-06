@@ -45,6 +45,7 @@ export function Profile({ ctx }) {
         <MiFoto ctx={ctx} />
         <div><h1 className="h" style={{ fontSize: 40 }}>{ctx.profile.name}</h1>
           <div className="light" style={{ marginTop: 4, letterSpacing: '.1em' }}>@{ctx.profile.username}</div>
+          {ctx.friends.length > 0 && <div><button className="linkbtn" style={{ marginTop: 6, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={() => ctx.go('amigos')}><Icon n="friends" s={16} w={2} />{ctx.friends.length === 1 ? '1 amigo' : `${ctx.friends.length} amigos`}</button></div>}
           <button className="chip" style={{ marginTop: 8 }} onClick={() => ctx.go('editprofile')}>Editar perfil</button></div>
       </div>
       {BIO_ON && ctx.profile.bio && <p className="pad body" style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.4 }}>{ctx.profile.bio}</p>}
@@ -179,7 +180,7 @@ export function Privacy({ ctx }) {
       <div className="pad">
         <h1 className="h" style={{ fontSize: 28, marginTop: 4 }}>Configuración de privacidad</h1>
         <p className="body" style={{ marginTop: 6, fontSize: 14 }}>Elegí qué información se muestra y a quién.</p>
-        <Group t="Tu teca" note={pub ? 'Cualquiera que use teca puede ver tus estantes y reseñas, por ejemplo desde el ranking.' : 'Solo tus amigos ven tus estantes y reseñas. Los demás ven tu perfil y pueden mandarte solicitud.'}><Row t="Que cualquiera pueda ver mi teca" toggle={pub} onClick={togglePub} /></Group>
+        <Group t="Tu teca" note={pub ? 'Cualquiera que use teca puede ver tus estantes, tus reseñas y tu lista de amigos, por ejemplo desde el ranking.' : 'Solo tus amigos ven tus estantes, tus reseñas y tu lista de amigos. Los demás ven tu perfil y pueden mandarte solicitud.'}><Row t="Que cualquiera pueda ver mi teca" toggle={pub} onClick={togglePub} /></Group>
         <Group t="Ranking" note="En el ranking general solo se muestran tu nombre de usuario, tu foto de perfil y la cantidad de títulos registrados."><Row t="Mostrar mi perfil en el ranking general" toggle={rank} onClick={toggleRank} /></Group>
         <Group t="Avisos" note="Usamos tu mail solo para mandarte avisos de teca, como novedades o rankings. Nada de publicidad de terceros."><Row t="Recibir avisos de teca por mail" toggle={!optOut} onClick={toggleMail} /></Group>
         <Group t="Tus datos"><Row t="Descargar una copia de mis datos" onClick={download} /><Row t="Política de privacidad" onClick={() => ctx.go('policy')} /></Group>

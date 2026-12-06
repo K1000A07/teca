@@ -7,7 +7,7 @@ import Landing from './screens/Landing.jsx'
 import { Home } from './screens/Home.jsx'
 import { AddSheet } from './screens/Add.jsx'
 import { Detail } from './screens/Detail.jsx'
-import { Friends, FriendTeca, Notifications } from './screens/Friends.jsx'
+import { Friends, FriendTeca, Notifications, AmigosLista } from './screens/Friends.jsx'
 import { Ranking } from './screens/Ranking.jsx'
 import { NEWS_KEY, Tutorial, InstallSheet, isStandalone } from './screens/Tutorial.jsx'
 import { AdminApp } from './screens/Admin.jsx'
@@ -341,7 +341,7 @@ export default function App() {
 
   const screens = {
     lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
-    friend: <FriendTeca ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />,
+    friend: <FriendTeca ctx={ctx} person={view.person} />, amigos: <AmigosLista ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />,
     settings: <Settings ctx={ctx} />, privacy: <Privacy ctx={ctx} />, policy: <Policy ctx={ctx} />, terms: <Terms ctx={ctx} />, tecoins: <Tecoins ctx={ctx} />,
     install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />, desafio: <DesafioScreen ctx={ctx} />,
   }

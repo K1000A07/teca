@@ -78,6 +78,105 @@ function FindFriend({ ctx, onClose }) {
   )
 }
 
+// Ids de los amigos de alguien (la base decide si los podés ver: tuyos siempre, de otro si es tu amigo o su teca es pública)
+export function useAmigosDe(userId, enabled = true) {
+  const [ids, setIds] = useState(null)
+  useEffect(() => {
+    if (!userId || !enabled) { setIds(null); return }
+    let vivo = true
+    sb.rpc('amigos_de', { p_user: userId }).then(({ data, error }) => { if (vivo) setIds(error ? [] : (data || []).map((r) => (typeof r === 'string' ? r : r.amigos_de))) })
+    return () => { vivo = false }
+  }, [userId, enabled])
+  return ids
+}
+
+// Hoja para quitar a alguien de tus amigos (borra la amistad; cualquiera de los dos puede)
+export function QuitarAmigo({ ctx, person, onClose, onDone }) {
+  const rel = ctx.friendships.find((f) => f.status === 'accepted' && (f.requester === person.id || f.addressee === person.id))
+  const [enCurso, setEnCurso] = useState(false)
+  async function quitar() {
+    if (!rel) return onClose()
+    setEnCurso(true)
+    const { error } = await sb.from('friendships').delete().eq('id', rel.id)
+    setEnCurso(false)
+    if (error) return ctx.say('No se pudo quitar. Probá de nuevo.')
+    ctx.say(`${person.name} ya no está en tus amigos`)
+    ctx.reload(); onClose(); onDone?.()
+  }
+  return (
+    <Sheet onClose={onClose}>
+      <div className="row" style={{ gap: 12 }}>
+        <Avatar p={person} s={48} />
+        <div><b>{person.name}</b><div className="light" style={{ letterSpacing: '.1em' }}>@{person.username}</div></div>
+      </div>
+      <h2 className="h" style={{ fontSize: 28, marginTop: 18 }}>¿Dejar de ser amigos?</h2>
+      <p className="body" style={{ marginTop: 8, fontSize: 14 }}>Ya no vas a ver lo que carga ni su teca, y {person.name} tampoco la tuya. No le avisamos. Si cambiás de idea, lo podés volver a sumar.</p>
+      <div style={{ marginTop: 18, display: 'grid', gap: 8 }}>
+        <button className="btn" onClick={quitar} disabled={enCurso}>Quitar de mis amigos</button>
+        <button className="btn white" onClick={onClose}>Cancelar</button>
+      </div>
+    </Sheet>
+  )
+}
+
+// Pantalla con la lista de amigos: la tuya (con ··· para quitar) o la de otra persona (con sumar)
+export function AmigosLista({ ctx, person }) {
+  const quien = person || ctx.profile
+  const mia = quien.id === ctx.uid
+  const ids = useAmigosDe(mia ? null : quien.id, !mia)
+  const [otros, setOtros] = useState(null)
+  const [q, setQ] = useState('')
+  const [menu, setMenu] = useState(null)
+  useEffect(() => {
+    if (mia || !ids) return
+    if (!ids.length) { setOtros([]); return }
+    sb.from('profiles').select('*').in('id', ids).then(({ data }) => setOtros(data || []))
+  }, [ids, mia])
+  const base = mia ? ctx.friends : otros
+  const term = q.trim().replace(/^@/, '').toLowerCase()
+  const lista = (base || [])
+    .filter((p) => !term || (p.name || '').toLowerCase().includes(term) || (p.username || '').toLowerCase().includes(term))
+    .sort((a, b) => (a.id === ctx.uid) - (b.id === ctx.uid) || (a.name || '').localeCompare(b.name || '', 'es'))
+  const rel = (id) => ctx.friendships.find((f) => f.requester === id || f.addressee === id)
+  async function sumar(p) {
+    const { error } = await sb.from('friendships').insert({ requester: ctx.uid, addressee: p.id })
+    if (error) return ctx.say(error.code === '23505' ? 'Ya hay una solicitud entre ustedes' : 'No se pudo mandar')
+    ctx.say(`Le mandaste solicitud a ${p.name}`); ctx.reload()
+  }
+  const total = base ? base.length : null
+  return (
+    <div>
+      <Back onBack={ctx.back} title="" />
+      <div className="pad">
+        <h1 className="h" style={{ fontSize: 34 }}>{mia ? 'Tus amigos' : `Amigos de ${quien.name}`}</h1>
+        {total !== null && <div className="light" style={{ marginTop: 8 }}>{total === 1 ? '1 amigo' : `${total} amigos`}</div>}
+        {total > 0 && <div style={{ marginTop: 12 }}><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o @usuario" autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} name="buscar-amigo" type="search" enterKeyHint="search" /></div>}
+      </div>
+      <div style={{ marginTop: 8 }}>
+        {lista.map((p) => {
+          const yo = p.id === ctx.uid
+          const r = rel(p.id)
+          return (
+            <div key={p.id} className="listrow">
+              <button disabled={yo} onClick={() => ctx.go('friend', { person: p })} aria-label={yo ? 'Vos' : `Ver la teca de ${p.name}`} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit', font: 'inherit', cursor: yo ? 'default' : 'pointer' }}>
+                <Avatar p={p} s={40} />
+                <div style={{ minWidth: 0 }}><b>{p.name}</b><div className="light" style={{ letterSpacing: '.1em' }}>@{p.username}</div></div>
+              </button>
+              {mia ? <button aria-label={`Opciones de ${p.name}`} onClick={() => setMenu(p)} style={{ width: 34, height: 34, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="dots" s={20} w={2} /></button>
+                : yo ? <span className="chip" style={{ boxShadow: 'none', background: 'transparent', fontWeight: 300 }}>vos</span>
+                : r ? <span className="chip">{r.status === 'accepted' ? 'amigos' : 'pendiente'}</span>
+                : <button className="chip lim" onClick={() => sumar(p)}>sumar</button>}
+            </div>
+          )
+        })}
+        {base && !base.length && <p className="pad body muted" style={{ fontSize: 14 }}>{mia ? 'Todavía no sumaste amigos.' : `${quien.name} todavía no tiene amigos en teca.`}</p>}
+        {base && base.length > 0 && term && !lista.length && <p className="pad body muted" style={{ fontSize: 14 }}>No hay nadie con ese nombre.</p>}
+      </div>
+      {menu && <QuitarAmigo ctx={ctx} person={menu} onClose={() => setMenu(null)} />}
+    </div>
+  )
+}
+
 export function Friends({ ctx }) {
   useImpression('conecta', ctx.uid)
   const [adding, setAdding] = useState(false)
@@ -95,6 +194,7 @@ export function Friends({ ctx }) {
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 className="h" style={{ fontSize: 20 }}>Amigos</h2>
           <div className="row" style={{ gap: 8 }}>
+            {ctx.friends.length > 0 && <button aria-label={`Tus amigos: ${ctx.friends.length}`} onClick={() => ctx.go('amigos')} style={{ height: 34, padding: '0 12px', borderRadius: 99, border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, fontSize: 13 }}><Icon n="friends" s={17} w={2} />{ctx.friends.length}</button>}
             <button aria-label="Buscar amigos" onClick={() => setBuscando(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="search" s={18} w={2} /></button>
             <button aria-label="Sumar amigos" onClick={() => setAdding(true)} style={{ width: 34, height: 34, borderRadius: '50%', border: '1.5px solid var(--ink)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" s={18} w={2} /></button>
           </div>
@@ -180,11 +280,8 @@ export function FriendTeca({ ctx, person: initial }) {
   const [hoja, setHoja] = useState(false)
   const marcador = <BotonGuardadosAmigo nuevo={g.nuevo} name={person.name} onClick={() => { g.marcarVisto(); setHoja(true) }} />
   const common = (items || []).filter((i) => ctx.items.some((m) => m.kind === i.kind && m.title.toLowerCase() === i.title.toLowerCase())).length
-  async function unfriend() {
-    if (!confirm(`¿Dejar de ser amigo de ${person.name}?`)) return
-    if (rel) await sb.from('friendships').delete().eq('id', rel.id)
-    ctx.reload(); ctx.back()
-  }
+  const [quitando, setQuitando] = useState(false)
+  const amigosIds = useAmigosDe(initial.id, canSee)
   async function ask() {
     const { error } = await sb.from('friendships').insert({ requester: ctx.uid, addressee: person.id })
     if (error) return ctx.say(error.code === '23505' ? 'Ya hay una solicitud entre ustedes' : 'No se pudo mandar')
@@ -197,16 +294,18 @@ export function FriendTeca({ ctx, person: initial }) {
     : <button className="btn white" disabled>Solicitud enviada</button>
   return (
     <div {...swipe}>
-      <Back onBack={ctx.back} title="" right={isFriend && <button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={unfriend}>Dejar de seguir</button>} />
+      <Back onBack={ctx.back} title="" right={isFriend && <button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => setQuitando(true)}>Dejar de ser amigos</button>} />
       <div className="row pad" style={{ gap: 14, paddingBottom: 6 }}>
         <Avatar p={person} s={70} />
         <div><div className="h" style={{ fontSize: 28 }}>La <span className="teca">teca</span> de {person.name}</div>
           <div className="light" style={{ marginTop: 6 }}>@{person.username}{canSee && items ? ` · ${common} en común` : ''}</div>
           {canSee && items && <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800 }}>{countsText(viewItems)}</div>}
+          {canSee && amigosIds && amigosIds.length > 0 && <button className="linkbtn" style={{ marginTop: 4, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={() => ctx.go('amigos', { person })}><Icon n="friends" s={16} w={2} />{amigosIds.length === 1 ? '1 amigo' : `${amigosIds.length} amigos`}</button>}
         </div>
       </div>
       {BIO_ON && person.bio && <p className="pad body" style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.4 }}>{person.bio}</p>}
       {action && <div className="pad" style={{ marginTop: 10 }}>{action}</div>}
+      {quitando && <QuitarAmigo ctx={ctx} person={person} onClose={() => setQuitando(false)} onDone={ctx.back} />}
       {canSee ? (<>
         <TecaTabs kind={kind} setKind={setKind} />
         {items && <YearChips years={years} yr={yrV} setYr={setYr} />}
