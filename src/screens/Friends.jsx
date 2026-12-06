@@ -32,7 +32,7 @@ function PeopleSearch({ ctx, q, setQ, autoFocus = false, placeholder = '@juli' }
   }
   return (
     <>
-      <input className="input" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} autoCapitalize="none" />
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} name="buscar-persona" type="search" enterKeyHint="search" />
       <div style={{ marginTop: 10 }}>
         {res.map((p) => { const r = rel(p.id); return (
           <div key={p.id} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
@@ -51,7 +51,7 @@ function AddFriend({ ctx, onClose }) {
     <Sheet onClose={onClose}>
       <h2 className="h" style={{ fontSize: 28 }}>Sumar amigos</h2>
       <p className="body" style={{ marginTop: 6, fontSize: 14 }}>Buscalos por su usuario o su nombre.</p>
-      <div style={{ marginTop: 14 }}><PeopleSearch ctx={ctx} q={q} setQ={setQ} autoFocus /></div>
+      <div style={{ marginTop: 14 }}><PeopleSearch ctx={ctx} q={q} setQ={setQ} /></div>
       <div style={{ marginTop: 16 }}><button className="btn white" onClick={() => { navigator.share ? navigator.share({ title: 'teca', text: 'Te invito a teca, mi biblioteca de bolsillo. Si te sumás con mi link, los dos ganamos tecoins 📚', url: `${location.origin}/r/${ctx.profile.username}` }) : (navigator.clipboard.writeText(`${location.origin}/r/${ctx.profile.username}`), ctx.say('Link copiado')) }}><Icon n="share" s={18} w={2} />Invitar con mi link · +30 <Coin s={16} /></button></div>
       <p className="body muted" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 8 }}>Cuando alguien se suma con tu link y carga su primer título, vos ganás 30 tecoins y esa persona 20.</p>
     </Sheet>
@@ -65,7 +65,7 @@ function FindFriend({ ctx, onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2 className="h" style={{ fontSize: 28 }}>Buscar amigos</h2>
-      <div style={{ marginTop: 14 }}><input className="input" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o @usuario" autoCapitalize="none" /></div>
+      <div style={{ marginTop: 14 }}><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o @usuario" autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} name="buscar-persona" type="search" enterKeyHint="search" /></div>
       <div style={{ marginTop: 10 }}>
         {res.map((p) => (
           <button key={p.id} onClick={() => { onClose(); ctx.go('friend', { person: p }) }} className="row" style={{ width: '100%', padding: '10px 0', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left', color: 'inherit', font: 'inherit', cursor: 'pointer' }}>

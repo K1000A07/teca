@@ -101,6 +101,7 @@ export function GuardadosMios({ ctx }) {
   const [tipo, setTipo] = useState(first)
   const [est, setEst] = useState('quiero')
   const [q, setQ] = useState('')
+  const [buscar, setBuscar] = useState(false)
   const [abierto, setAbierto] = useState(null)
   const estV = tipo === 'movie' ? 'quiero' : est
   const lista = all.filter((x) => x.kind === tipo && x.estado === estV && (!q || norm(x.title).includes(norm(q))))
@@ -126,13 +127,13 @@ export function GuardadosMios({ ctx }) {
   const abrir = (x) => x.src === 'saved' ? ctx.openSheet({ t: 'detail', it: x.it }) : setAbierto(x.it)
   return (<>
     <div className="pad" style={{ paddingTop: 20 }}><h2 className="h" style={{ fontSize: 24 }}>Guardados</h2></div>
-    <div className="pad" style={{ marginTop: 12, position: 'relative' }}>
-      <span style={{ position: 'absolute', left: 32, top: 11, opacity: .55 }}><Icon n="search" s={20} /></span>
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en tus guardados" aria-label="Buscar en tus guardados" style={{ paddingLeft: 40, height: 42, fontSize: 15 }} />
-    </div>
-    <div className="row" style={{ gap: 6, padding: '10px 20px 0' }}>
+    <div className="row" style={{ gap: 6, padding: '10px 20px 0', alignItems: 'center' }}>
       {[['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${tipo === k ? 'on' : ''}`} onClick={() => setTipo(k)}>{l}</button>)}
+      <button aria-label="Buscar en tus guardados" onClick={() => { if (buscar) setQ(''); setBuscar(!buscar) }} style={{ marginLeft: 'auto', flex: 'none', width: 38, height: 38, border: 0, borderRadius: 12, background: buscar ? 'var(--lim)' : 'var(--cell)', color: 'var(--ink)', display: 'grid', placeItems: 'center' }}><Icon n="search" s={20} /></button>
     </div>
+    {buscar && <div className="pad" style={{ marginTop: 10 }}>
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en tus guardados" aria-label="Buscar en tus guardados" autoComplete="off" autoCorrect="off" spellCheck={false} name="buscar-guardados" type="search" enterKeyHint="search" style={{ height: 42, fontSize: 15 }} />
+    </div>}
     <div className="seg" style={{ margin: '10px 20px 4px' }}>{(tipo === 'movie' ? [['quiero', 'Para después']] : [['quiero', 'Para después'], ['leyendo', progName(tipo)]]).map(([k, l]) => <button key={k} className={estV === k ? 'on' : ''} onClick={() => setEst(k)}>{l}</button>)}</div>
     {lista.map((x) => (
       <div key={x.key} className="listrow" style={{ borderBottom: '1px solid var(--line)' }}>
