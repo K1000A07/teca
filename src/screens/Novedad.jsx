@@ -10,13 +10,15 @@ export function NuevoTag({ children = 'Nuevo' }) {
   )
 }
 
-export function NovedadVentana({ tag = 'Nuevo', media, title, text, cta, onCta, onLater, label }) {
+// banner: imagen a todo el ancho arriba de la tarjeta (en lugar del recuadro de media)
+export function NovedadVentana({ tag = 'Nuevo', media, banner, title, text, cta, onCta, onLater, label }) {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 90 }} role="dialog" aria-modal="true" aria-label={label || (typeof title === 'string' ? title : 'Novedad')}>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,18,16,.74)' }} onClick={onLater} />
       <div style={{ position: 'fixed', left: 'max(16px, calc(50% - 180px))', right: 'max(16px, calc(50% - 180px))', top: '50%', transform: 'translateY(-50%)', background: '#fff', borderRadius: 28, padding: '18px 20px 14px' }}>
         <NuevoTag>{tag}</NuevoTag>
-        {media && <div style={{ height: 120, borderRadius: 18, background: 'var(--cell)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{media}</div>}
+        {banner && <div style={{ margin: '-18px -20px 0', height: 190, borderRadius: '28px 28px 0 0', overflow: 'hidden', background: 'var(--cell)' }}>{banner}</div>}
+        {!banner && media && <div style={{ height: 120, borderRadius: 18, background: 'var(--cell)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{media}</div>}
         <h2 className="h" style={{ fontSize: 26, lineHeight: 1.05, margin: '16px 0 0' }}>{title}</h2>
         <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.4 }}>{text}</p>
         <button className="btn" style={{ marginTop: 16 }} onClick={onCta}>{cta}</button>

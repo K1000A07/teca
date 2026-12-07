@@ -18,7 +18,9 @@ import { AperturaAd, adsFor, pick as pickAd } from './ads.jsx'
 import { track } from './track.js'
 import { Shop } from './screens/Arrange.jsx'
 import { GiftWelcome, GiftCoach, GIFT_SEEN } from './screens/GiftTour.jsx'
-import { EstanteCoach, ESTANTE_SEEN } from './screens/EstanteTour.jsx'
+import { EstanteCoach, ESTANTE_SEEN, MarcosCoach, MARCOS_SEEN } from './screens/EstanteTour.jsx'
+import { NavidadVentana, NAVIDAD_SEEN } from './screens/NavidadVentana.jsx'
+import { navidadActiva } from './navidad.js'
 import { isGift } from './decos.jsx'
 import { About } from './screens/About.jsx'
 import { Bloqueados, Suspendida } from './report.jsx'
@@ -90,6 +92,7 @@ export default function App() {
   const [askPush, setAskPush] = useState(false)
   const [decos, setDecos] = useState([])
   const [spent, setSpent] = useState(0)
+  const [marcos, setMarcos] = useState([]) // marcos de perfil canjeados (coin_spends con motivo 'marco:...')
   const [hideNav, setHideNav] = useState(false)
   const [arrangeReq, setArrangeReq] = useState(false)
   const [giftTour, setGiftTour] = useState(null)
@@ -125,7 +128,7 @@ export default function App() {
       sb.from('friendships').select('*').or(`requester.eq.${uid},addressee.eq.${uid}`),
       sb.from('saved').select('item_id, created_at, items(*)').eq('user_id', uid).order('created_at', { ascending: false }),
       sb.from('user_decos').select('*').eq('user_id', uid),
-      sb.from('coin_spends').select('amount').eq('user_id', uid),
+      sb.from('coin_spends').select('amount, reason').eq('user_id', uid),
       sb.from('pendientes').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
       sb.from('blocks').select('blocked').eq('blocker', uid),
       sb.from('avisos_usuario').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
@@ -141,6 +144,7 @@ export default function App() {
     setAvisosTeca(av.data || [])
     setDecos(Array.isArray(dc.data) ? dc.data : [])
     setSpent(Array.isArray(sp.data) ? sp.data.reduce((a, x) => a + x.amount, 0) : 0)
+    setMarcos(Array.isArray(sp.data) ? sp.data.filter((x) => (x.reason || '').startsWith('marco:')).map((x) => x.reason.slice(6)) : [])
     setItems(mine.data || [])
     const fs = fr.data || []
     setFriendships(fs)
@@ -245,6 +249,14 @@ export default function App() {
   // Nunca en la misma sesión que el tutorial de los estantes (cuentas nuevas lo ven la próxima vez).
   useEffect(() => { if (tour) sessionStorage.setItem('teca.tourSesion', '1') }, [tour])
   const seenNow = profile?.tour_seen || []
+  const markSeenEarly = (key) => {
+    const seen = profile?.tour_seen || []
+    if (seen.includes(key)) return
+    const nuevo = [...seen, key]
+    setProfile((p) => ({ ...p, tour_seen: nuevo }))
+    sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
+  }
+  const tourPending0 = () => !!profile && !seenNow.includes('tour2') && !localStorage.getItem(`teca.tour2.${uid}`)
   const estantePending = !!profile?.primera_edicion && !seenNow.includes(ESTANTE_SEEN)
     && (seenNow.includes('tour2') || !!localStorage.getItem(`teca.tour2.${uid}`)) && !sessionStorage.getItem('teca.tourSesion')
   const showEstante = estantePending && stack.length === 1 && stack[0].s === 'me' && !tour && !giftTour && !sheet && !askPush
@@ -255,6 +267,25 @@ export default function App() {
     setProfile((p) => ({ ...p, tour_seen: nuevo }))
     sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
   }, [profile?.tour_seen, uid])
+  // Aviso de marcos de Navidad: una vez al entrar a Perfil, mientras dure la Navidad.
+  // Espera a que se haya visto el del estante de primera edición y nunca en una sesión con otro tutorial.
+  const [marcosV, setMarcosV] = useState(false)
+  const marcosOk = navidadActiva() && !!profile && !seenNow.includes(MARCOS_SEEN) && !estantePending && !showEstante && stack.length === 1 && stack[0].s === 'me' && !tour && !giftTour && !sheet && !askPush
+  useEffect(() => {
+    if (!marcosOk || marcosV) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setMarcosV(true) } }, 700)
+    return () => clearTimeout(t)
+  }, [marcosOk, marcosV])
+  const marcosSeen = useCallback(() => { setMarcosV(false); markSeenEarly(MARCOS_SEEN) }, [profile?.tour_seen, uid])
+  // Ventana de Navidad al abrir la app: una vez, mientras dure, en una sesión sin otros tutoriales
+  const [navV, setNavV] = useState(false)
+  const navOk = navidadActiva() && !!profile && !seenNow.includes(NAVIDAD_SEEN) && !tourPending0() && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !sheet && !askPush && !showEstante
+  useEffect(() => {
+    if (!navOk || navV) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setNavV(true) } }, 1800)
+    return () => clearTimeout(t)
+  }, [navOk, navV])
+  const navSeen = useCallback(() => { setNavV(false); markSeenEarly(NAVIDAD_SEEN) }, [profile?.tour_seen, uid])
   // Ventana "Importar títulos": una vez, en una sesión sin otros tutoriales, y nunca a quien ya importó.
   // Cualquier tutorial que aparezca (inicio, regalo, estante) tapa la ventana por toda esa sesión.
   const [ventana, setVentana] = useState(false)
@@ -262,7 +293,7 @@ export default function App() {
   useEffect(() => { if (tour || tourPending || giftTour || giftPending || showEstante) sessionStorage.setItem('teca.tutoSesion', '1') }, [tour, tourPending, giftTour, giftPending, showEstante])
   // Ventana del desafío: una vez, a quien no se anotó, en una sesión sin otros tutoriales (va antes que la de importar)
   const [desafioV, setDesafioV] = useState(false)
-  const desafioVOk = !!desafio && !desafio.mio && fase(desafio) !== 'fin' && !seenNow.includes(desafioVentanaKey(desafio)) && !tourPending && stack.length === 1 && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante && !ventana
+  const desafioVOk = !navV && !navOk && !!desafio && !desafio.mio && fase(desafio) !== 'fin' && !seenNow.includes(desafioVentanaKey(desafio)) && !tourPending && stack.length === 1 && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante && !ventana
   useEffect(() => {
     if (!desafioVOk || desafioV) return
     const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setDesafioV(true) } }, 1500)
@@ -280,7 +311,7 @@ export default function App() {
   const completoOk = !!desafio?.mio?.completado_at && fase(desafio) !== 'fin' && !seenNow.includes(desafioOkKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
   // Resultado final: una vez, a quien participó, el día después de que termina
   const resultadoOk = !!desafio?.mio && fase(desafio) === 'fin' && finVisible(desafio) && !seenNow.includes(desafioFinKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
-  const ventanaOk = !desafioV && !desafioVOk && !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  const ventanaOk = !navV && !navOk && !desafioV && !desafioVOk && !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
   useEffect(() => {
     if (!ventanaOk || ventana) return
     const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) setVentana(true) }, 2000)
@@ -296,7 +327,7 @@ export default function App() {
   }, [profile?.tour_seen, uid])
   // Ventana "Revisá las fechas": una vez, solo con libros importados sin fecha efectiva; espera si hay otra ventana o tutorial (y bloquea a las demás por la sesión)
   const [fechasV, setFechasV] = useState(false)
-  const fechasOk = !!profile && !seenNow.includes(FECHAS_SEEN) && items.some(sinFechaEfectiva) && !ventana && !ventanaOk && !desafioV && !desafioVOk && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  const fechasOk = !navV && !navOk && !!profile && !seenNow.includes(FECHAS_SEEN) && items.some(sinFechaEfectiva) && !ventana && !ventanaOk && !desafioV && !desafioVOk && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
   useEffect(() => {
     if (!fechasOk || fechasV) return
     const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setFechasV(true) } }, 2500)
@@ -319,7 +350,7 @@ export default function App() {
   // Novedad "Guardados": una vez, en una sesión sin otros tutoriales ni ventanas, y no a quien ya guardó algo.
   // Ver lleva a tu teca (Perfil). Apagada hasta que Cami diga (GUARD_NOVEDAD_ON en GuardadosNovedad.jsx).
   const [guardV, setGuardV] = useState(false)
-  const guardOk = GUARD_NOVEDAD_ON && !!profile && !seenNow.includes(GUARD_NOVEDAD_SEEN) && saved.length + pend.length === 0 && !ventana && !ventanaOk && !fechasV && !fechasOk && !desafioV && !desafioVOk && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  const guardOk = !navV && !navOk && GUARD_NOVEDAD_ON && !!profile && !seenNow.includes(GUARD_NOVEDAD_SEEN) && saved.length + pend.length === 0 && !ventana && !ventanaOk && !fechasV && !fechasOk && !desafioV && !desafioVOk && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
   useEffect(() => {
     if (!guardOk || guardV) return
     const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setGuardV(true) } }, 2600)
@@ -344,7 +375,7 @@ export default function App() {
   const conectaNuevo = feedNuevo || incoming.some(despuesDeConecta) || saveRewards.some(despuesDeConecta) || refs.some(despuesDeConecta) || avisos.some(despuesDeConecta)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, avisosTeca, setAvisosTeca, suspendidas, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { marcos, setMarcos, uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, avisosTeca, setAvisosTeca, suspendidas, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -387,6 +418,8 @@ export default function App() {
       {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}
       {resultadoOk && <DesafioCompleto ctx={ctx} final onClose={() => markSeen(desafioFinKey(desafio))} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
+      {marcosV && marcosOk && <MarcosCoach ctx={ctx} onLater={marcosSeen} onVer={() => { marcosSeen(); window.dispatchEvent(new Event('teca:marcos')) }} />}
+      {navV && navOk && <NavidadVentana onLater={navSeen} onGo={() => { navSeen(); sessionStorage.setItem('teca.irNavidad', '1'); arrange() }} />}
       {aperturaAd && <AperturaAd ad={aperturaAd} onDone={() => setAperturaAd(null)} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
       <Toast msg={toast} />

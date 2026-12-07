@@ -1,3 +1,5 @@
+import { Luces } from './luces.jsx'
+import { MARCOS } from './marcos.js'
 import { useEffect, useRef, useState } from 'react'
 import { KINDS, paletteFor, spineSize, PPC } from './lib.js'
 import { Estante, ESTANTE_MIN, tieneEstante } from './estante.jsx'
@@ -48,6 +50,13 @@ export const CoinPill = ({ n, onClick }) => <button className="coins" onClick={o
 export const Teca = ({ pre }) => <>{pre}<span className="teca">teca</span></>
 
 // plain: sin el estante de primera edición (por ejemplo, en una pila de caritas)
+// El dibujo del marco: 1,5 veces la foto, centrado sobre ella
+export function MarcoArt({ k, s }) {
+  const m = MARCOS[k]
+  if (!m) return null
+  return <svg aria-hidden="true" viewBox="0 0 180 180" width={s * 1.5} height={s * 1.5} style={{ position: 'absolute', left: -s * .25, top: -s * .25, overflow: 'visible', pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: m.svg }} />
+}
+
 export function Avatar({ p, s = 40, dot, plain, id }) {
   if (!p) return <div className="avatar" style={{ width: s, height: s, background: '#EEE' }} />
   const foto = (
@@ -56,6 +65,17 @@ export function Avatar({ p, s = 40, dot, plain, id }) {
       {dot && <span style={{ position: 'absolute', top: -1, right: -1, width: Math.max(11, s * .26), height: Math.max(11, s * .26), borderRadius: '50%', background: '#E6F04A', boxShadow: '0 0 0 2px #141210, 0 0 0 4px #fff' }} />}
     </div>
   )
+  // Marco de perfil (Navidad): tiene prioridad sobre el estante de primera edición
+  const marco = !plain && s >= ESTANTE_MIN && p.marco && MARCOS[p.marco]
+  if (marco) {
+    const room = s >= 70 ? Math.round(s * .2) : 0
+    return (
+      <div style={{ position: 'relative', flex: 'none', width: s, height: s, margin: room ? `${Math.round(s * .12)}px ${room}px` : 0 }}>
+        {foto}
+        <MarcoArt k={p.marco} s={s} />
+      </div>
+    )
+  }
   if (plain || s < ESTANTE_MIN || !tieneEstante(p)) return foto
   // El estante se sale de la foto por los costados: en las fotos grandes se le deja lugar
   const room = s >= 70 ? Math.round(s * .14) : 0
@@ -157,6 +177,7 @@ export function Shelf({ items, kind, width, onOpen, onAdd }) {
   const k = { book: 0, movie: 1, show: 2 }[kind]
   return (
     <div className={`case k${k}`} style={{ width }}>
+      <Luces w={width} />
       {rows.map((r, i) => (
         <div key={i}>
           <div className="shelfrow" style={{ minHeight: r.length ? 0 : 108 }}>

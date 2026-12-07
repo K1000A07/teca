@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sb } from '../supabase.js'
 import { Back, Coin, CoinPill, Icon, Sheet } from '../ui.jsx'
-import { DECOS, DECO_CATS, DecoArt, GiftIcon, isGift, placeable, decoName, decoSize, takesPhoto, takesText } from '../decos.jsx'
+import { DECOS, DECO_CATS, shopCats, defaultCat, DecoArt, GiftIcon, isGift, placeable, decoName, decoSize, takesPhoto, takesText } from '../decos.jsx'
 import { shrinkImage } from './Auth.jsx'
 import { buzz, confetti } from '../fx.js'
 
@@ -61,7 +61,7 @@ export function useArrange(ctx, yearView = null) {
   }
   async function buy(kind, placeIn) {
     const { data, error } = await sb.rpc('buy_deco', { p_kind: kind })
-    if (error) { say(error.message.includes('alcanzan') ? 'No te alcanzan los tecoins' : error.message.includes('Ya tenés') ? 'Ya tenés ese estante' : 'No se pudo canjear'); return null }
+    if (error) { say(error.message.includes('alcanzan') ? 'No te alcanzan los tecoins' : error.message.includes('Ya tenés') ? 'Ya tenés ese estante' : error.message.includes('Navidad') ? 'Las decos de Navidad ya no se canjean' : error.message.includes('no existe') ? 'No se guardó: falta actualizar la base de datos' : 'No se pudo canjear'); return null }
     setDecos((xs) => [...xs, data])
     if (DECOS[kind].shelf) await setStyle(DECOS[kind].shelf)
     else if (placeIn) await place(data, placeIn)
@@ -127,10 +127,15 @@ export function CatChips({ cat, setCat, dark }) {
   // Si la categoría cambia deslizando, el chip elegido se trae a la vista
   useEffect(() => { ref.current?.querySelector('.chip.on')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) }, [cat])
   return (
-    <div ref={ref} className="row" style={{ gap: 6, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
-      {DECO_CATS.map((c) => <button key={c.key} className={`chip ${cat === c.key ? 'on' : ''}`} style={{ padding: '5px 11px', fontSize: 12.5 }} onClick={() => setCat(c.key)}>{c.name}</button>)}
+    <div ref={ref} className="row" style={{ gap: 6, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2, paddingTop: 8, marginTop: -8 }}>
+      {shopCats().map((c) => <button key={c.key} className={`chip ${cat === c.key ? 'on' : ''}`} style={{ position: 'relative', flex: 'none', padding: '5px 11px', fontSize: 12.5, marginRight: c.key === 'navidad' ? 10 : 0 }} onClick={() => setCat(c.key)}>{c.name}{c.key === 'navidad' && <NuevoCinta />}</button>)}
     </div>
   )
+}
+
+// Cinta lima "NUEVO" apoyada sobre la esquina de la pestaña Navidad (bien encima, así no choca con la fila de arriba)
+function NuevoCinta() {
+  return <span aria-hidden="true" style={{ position: 'absolute', right: -6, top: -7, padding: '2px 6px', background: 'var(--lim)', color: 'var(--ink)', transform: 'rotate(11deg)', fontSize: 8.5, fontWeight: 800, letterSpacing: '.16em', textTransform: 'uppercase', lineHeight: 1.2 }}>Nuevo</span>
 }
 
 // Hoja para confirmar un canje. Es la misma en la tienda y en el modo acomodar.
@@ -216,8 +221,10 @@ function useTrayDrag(onDrop) {
 }
 
 export function Tray({ ctx, actions, kind, onDone }) {
-  const [tab, setTab] = useState(0)
-  const [cat, setCat] = useState('plantas')
+  // Desde la ventana de Navidad se abre directo en Canjear › Navidad (una vez)
+  const [irNav] = useState(() => { const v = sessionStorage.getItem('teca.irNavidad'); sessionStorage.removeItem('teca.irNavidad'); return !!v })
+  const [tab, setTab] = useState(irNav ? 1 : 0)
+  const [cat, setCat] = useState(defaultCat)
   const fresh = (d) => isGift(d.kind) && !d.estrenada
   const loose = ctx.decos.filter((d) => placeable(d.kind) && !d.teca).sort((x, y) => fresh(y) - fresh(x))
   const gifts = loose.some(fresh)
@@ -320,7 +327,7 @@ const SHOP_COPY = 'Cambiá tus tecoins por decos para tu estante y, próximament
 
 export function Shop({ ctx }) {
   const actions = useArrange(ctx)
-  const [cat, setCat] = useState('plantas')
+  const [cat, setCat] = useState(defaultCat)
   // Deslizar la grilla para los costados pasa a la categoría de al lado
   const t0 = useRef(null)
   const swipe = {
@@ -329,8 +336,9 @@ export function Shop({ ctx }) {
       const a = t0.current; t0.current = null; if (!a) return
       const t = e.changedTouches[0], dx = t.clientX - a.x, dy = t.clientY - a.y
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
-      const i = DECO_CATS.findIndex((c) => c.key === cat)
-      const n = DECO_CATS[Math.min(DECO_CATS.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1)))]
+      const cats = shopCats()
+      const i = cats.findIndex((c) => c.key === cat)
+      const n = cats[Math.min(cats.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1)))]
       if (n.key !== cat) { setCat(n.key); buzz(8) }
     },
   }

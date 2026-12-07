@@ -12,11 +12,14 @@ import { buzz } from '../fx.js'
 import { EstanteSheet } from './EstanteTour.jsx'
 import { GuardadosMios } from '../guardados.jsx'
 
-// Tu foto: si tenés estante de primera edición, manteniéndola apretada se abre la hoja para sacarlo o ponerlo
+// Tu foto: manteniéndola apretada se abre la hoja "Profile frame" (marcos y estante de primera edición)
 function MiFoto({ ctx }) {
   const [open, setOpen] = useState(false)
   const press = useRef(null)
-  const can = !!ctx.profile.primera_edicion
+  // Todos pueden elegir marco (el de caramelo es de regalo); el estante solo quien lo tiene
+  const can = true
+  // El aviso de marcos abre esta hoja con "Ver marcos"
+  useEffect(() => { const f = () => setOpen(true); window.addEventListener('teca:marcos', f); return () => window.removeEventListener('teca:marcos', f) }, [])
   const cancel = () => { if (press.current) { clearTimeout(press.current.t); press.current = null } }
   const down = (e) => {
     if (!can) return

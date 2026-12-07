@@ -1,3 +1,4 @@
+import { Luces } from './luces.jsx'
 import { useRef, useState } from 'react'
 import { paletteFor, spineSize, PPC } from './lib.js'
 import { DecoArt, SHELF_STYLES, decoSize } from './decos.jsx'
@@ -239,6 +240,7 @@ export function Shelf({ entries, kind, width, styleName = 'madera', editing, pac
 
   return (
     <div ref={caseRef} className={`case k${k}`} style={{ width }}>
+      <Luces w={width} />
       <Dust level={editing ? 0 : dust} cleaning={cleaning} onCleaned={onCleaned} />
       {rows.map((r, i) => {
         const H = r.length ? Math.max(60, ...r.map((b) => b.h)) : (editing && i === rows.length - 1 ? 90 : 108)

@@ -1,5 +1,7 @@
 import { plantState } from './lib.js'
 import { ART, CATEGORIES, GIFTS, drawAt, standH } from './deco/art.js'
+import { XMAS_PRICE } from './deco/navidad.js'
+import { navidadActiva } from './navidad.js'
 
 // Decoraciones del estante: catálogo, precios y cómo se dibuja cada una.
 // Las primeras decos de teca tenían nombres cortos (plantita, taza…): siguen valiendo y
@@ -15,13 +17,17 @@ export const DECOS = {}
 export const DECO_CATS = CATEGORIES.map((c) => ({ key: c.key, name: c.name, kinds: [] }))
 CATEGORIES.forEach((c, ci) => Object.keys(c.items).forEach((n) => {
   const ak = `${c.key}/${n}`, k = keyFor(ak), a = ART[ak]
-  DECOS[k] = { name: a.name, price: LEGACY_PRICE[k] || PRICE_OVERRIDE[ak] || CAT_PRICE[c.key], cat: c.key, art: ak }
+  DECOS[k] = { name: a.name, price: LEGACY_PRICE[k] || PRICE_OVERRIDE[ak] || (c.key === 'navidad' ? XMAS_PRICE[n] : CAT_PRICE[c.key]), cat: c.key, art: ak }
   DECO_CATS[ci].kinds.push(k)
 }))
 DECOS.estante_blanco = { name: 'Estante blanco', price: 100, shelf: 'blanco', cat: 'estantes' }
 DECOS.estante_celeste = { name: 'Estante celeste', price: 150, shelf: 'celeste', cat: 'estantes' }
 DECO_CATS.push({ key: 'estantes', name: 'Estantes', kinds: ['estante_blanco', 'estante_celeste'] })
 // Regalo teca: no se canjean y no están en la tienda (los da la base con reclamar_regalo_teca)
+// Categorías que se ven en la tienda: la de Navidad va primera mientras dura y después desaparece
+// (las decos navideñas que ya tenés siguen en "Tus decos" y en el estante)
+export const shopCats = () => navidadActiva() ? [DECO_CATS.find((c) => c.key === 'navidad'), ...DECO_CATS.filter((c) => c.key !== 'navidad')] : DECO_CATS.filter((c) => c.key !== 'navidad')
+export const defaultCat = () => (navidadActiva() ? 'navidad' : 'plantas')
 export const GIFT_KINDS = Object.keys(GIFTS).map((n) => `regalo/${n}`)
 GIFT_KINDS.forEach((k) => { DECOS[k] = { name: ART[k].name, price: 0, cat: 'regalo', art: k, gift: true } })
 export const isGift = (kind) => !!DECOS[kind]?.gift

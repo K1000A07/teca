@@ -3,6 +3,8 @@
 // detalles mínimos de línea en tinta. Cada deco devuelve un <svg> como texto, así sirve
 // igual en la app y en el brandbook.
 
+import { XMAS } from './navidad.js'
+
 export const C = {
   coral: '#EF6F5E', pink: '#F4A7C3', blush: '#F9D3DC', mustard: '#F2B63D', yellow: '#F7D74A',
   green: '#3E9B6E', leaf: '#5DB585', sage: '#A8CFAE', teal: '#4FA3A5', cobalt: '#3C5DAA',
@@ -216,6 +218,8 @@ export const CATEGORIES = [
   { key: 'tazas', name: 'Tazas', items: mugs },
   { key: 'objetos', name: 'Objetos', items: objects },
   { key: 'cuadros', name: 'Cuadros', items: frames },
+  // De temporada: la tienda la muestra solo mientras navidadActiva() (src/navidad.js)
+  { key: 'navidad', name: 'Navidad', items: XMAS },
 ]
 // Acceso directo: ART['plantas/monstera'].draw()
 export const ART = Object.fromEntries([
