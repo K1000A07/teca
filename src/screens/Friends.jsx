@@ -375,6 +375,15 @@ export function Notifications({ ctx }) {
         <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> guardó <b style={{ fontWeight: 800 }}>{r.title}</b> de tu {KINDS[r.kind]?.teca || ''}teca<div className="light" style={{ marginTop: 4 }}>ganaste 2 tecoins · {timeAgo(r.created_at)}</div></div>
         <span className="row" style={{ gap: 4, fontWeight: 800 }}>+2 <Coin s={16} /></span>
       </button>) } }),
+    // Lo que ya respondiste queda como una fila más, en su lugar por fecha
+    ...(ctx.avisosTeca || []).filter((a) => a.leido).map((a) => ({ fecha: a.created_at, el: (
+      <div key={'t' + a.id} className="listrow" style={{ background: '#fff' }}>
+        <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>Aviso de teca</b><div style={{ marginTop: 3 }}>{a.texto}</div><div className="light" style={{ marginTop: 4 }}>{timeAgo(a.created_at)}</div></div>
+      </div>) })),
+    ...(ctx.friendships || []).filter((f) => f.status === 'accepted' && f.addressee === ctx.uid && Date.now() - new Date(f.created_at).getTime() < 30 * 864e5).map((f) => { const p = ctx.people[f.requester]; return { fecha: f.created_at, el: (
+      <button key={'f' + f.id} className="listrow" disabled={!p} onClick={() => p && ctx.go('friend', { person: p })} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: '#fff', textAlign: 'left', cursor: p ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
+        <Avatar p={p} s={42} /><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> y vos ya son amigos<div className="light" style={{ marginTop: 4 }}>{timeAgo(f.created_at)}</div></div>
+      </button>) } }),
   ].sort((a, b) => new Date(b.fecha || 0).getTime() - new Date(a.fecha || 0).getTime())
   return (
     <div>
@@ -391,7 +400,7 @@ export function Notifications({ ctx }) {
           <button className="chip lim" onClick={() => accept(f)}>aceptar</button><button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => reject(f)}>no</button>
         </div>) })}
       {filas.map((f) => f.el)}
-      {!ctx.incoming.length && !refs.length && !(ctx.saveRewards || []).length && !(ctx.avisos || []).length && <p className="pad body muted">No hay novedades por ahora.</p>}
+      {!ctx.incoming.length && !(ctx.avisosTeca || []).some((a) => !a.leido) && !filas.length && <p className="pad body muted">No hay novedades por ahora.</p>}
     </div>
   )
 }

@@ -336,6 +336,10 @@ export default function App() {
   useEffect(() => { const f = () => setFeedVisto((n) => n + 1); window.addEventListener('teca-feedseen', f); return () => window.removeEventListener('teca-feedseen', f) }, [])
   const feedDesde = Math.max(Number(localStorage.getItem('teca.feedseen') || 0), new Date(profile?.created_at || 0).getTime(), feedVisto * 0)
   const feedNuevo = feed.some((x) => new Date(x.created_at).getTime() > feedDesde)
+  // Punto de Conecta en la barra: se apaga al entrar a Conecta (teca.feedseen) y vuelve solo si llega algo después.
+  // La campana sigue prendida hasta que abrís Novedades.
+  const despuesDeConecta = (x) => new Date(x.created_at).getTime() > Math.max(lastSeen, feedDesde)
+  const conectaNuevo = feedNuevo || incoming.some(despuesDeConecta) || saveRewards.some(despuesDeConecta) || refs.some(despuesDeConecta) || avisos.some(despuesDeConecta)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
   const ctx = { uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, avisosTeca, setAvisosTeca, suspendidas, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
@@ -366,7 +370,7 @@ export default function App() {
   return (
     <div className="app">
       {screens[view.s] || screens.lib}
-      {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: hasNews || feedNuevo }} />}
+      {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: conectaNuevo }} />}
       {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} fromPend={sheet.fromPend} onClose={() => setSheet(null)} />}
       {sheet?.t === 'detail' && <Detail ctx={ctx} it={sheet.it} list={sheet.list} onClose={() => setSheet(null)} />}
       {sheet?.t === 'install' && <InstallSheet onClose={() => setSheet(null)} />}
