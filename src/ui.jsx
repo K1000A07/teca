@@ -68,9 +68,10 @@ export function Avatar({ p, s = 40, dot, plain, id }) {
   // Marco de perfil (Navidad): tiene prioridad sobre el estante de primera edición
   const marco = !plain && s >= ESTANTE_MIN && p.marco && MARCOS[p.marco]
   if (marco) {
-    const room = s >= 70 ? Math.round(s * .2) : 0
+    // el marco se sale un cuarto de la foto para cada lado: se le deja lugar para que no pise el nombre ni lo de al lado
+    const m = s >= 70 ? `${Math.round(s * .12)}px ${Math.round(s * .2)}px` : `${Math.round(s * .24)}px`
     return (
-      <div style={{ position: 'relative', flex: 'none', width: s, height: s, margin: room ? `${Math.round(s * .12)}px ${room}px` : 0 }}>
+      <div style={{ position: 'relative', flex: 'none', width: s, height: s, margin: m }}>
         {foto}
         <MarcoArt k={p.marco} s={s} />
       </div>
