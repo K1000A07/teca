@@ -185,8 +185,9 @@ export function Friends({ ctx }) {
   const [filter, setFilter] = useState('all')
   const week = Date.now() - 7 * 864e5
   const posts = ctx.feed.filter((i) => filter === 'all' ? true : filter === 'week' ? new Date(i.created_at).getTime() > week : i.kind === filter)
-  const lastSeen = Number(localStorage.getItem('teca.feedseen') || 0)
-  useEffect(() => () => { localStorage.setItem('teca.feedseen', Date.now()); window.dispatchEvent(new Event('teca-feedseen')) }, [])
+  // Lo nuevo se marca contra lo visto antes de entrar; al entrar ya queda visto y se apaga el punto de la barra
+  const [lastSeen] = useState(() => Number(localStorage.getItem('teca.feedseen') || 0))
+  useEffect(() => { localStorage.setItem('teca.feedseen', Date.now()); window.dispatchEvent(new Event('teca-feedseen')) }, [])
   return (
     <div>
       <TopBar title="Conecta" ctx={ctx} coins={false} />
@@ -231,7 +232,7 @@ function Post({ ctx, it, isNew }) {
   return (
     <div className="post">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <button className="row" aria-label={`Ver la teca de ${p?.name}`} onClick={() => p && ctx.go('friend', { person: p })} style={{ gap: 9, border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit', cursor: 'pointer', minWidth: 0 }}><Avatar p={p} s={30} /><div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '-0.02em' }}>{p?.name} <span style={{ fontWeight: 300 }}>{it.kind === 'book' ? 'leyó' : 'vio'} · {timeAgo(it.created_at)}</span></div></button>
+        <button className="row" aria-label={`Ver la teca de ${p?.name}`} onClick={() => p && ctx.go('friend', { person: p })} style={{ gap: 9, border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit', cursor: 'pointer', minWidth: 0 }}><Avatar p={p} s={30} /><div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '-0.02em' }}>{p?.name} <span style={{ fontWeight: 300 }}>{it.kind === 'book' ? 'leyó' : 'vio'} · {timeAgo(it.created_at)}</span>{isNew && <span aria-label="Nuevo" style={{ display: 'inline-block', width: 9, height: 9, marginLeft: 7, borderRadius: '50%', background: 'var(--lim)', boxShadow: '0 0 0 1.5px var(--ink)', verticalAlign: 1 }} />}</div></button>
         {p && <MasMenu ctx={ctx} person={p} item={it} kind={it.review ? 'reseña' : 'persona'} />}
       </div>
       <button onClick={() => ctx.openSheet({ t: 'detail', it })} className="row" style={{ alignItems: 'flex-start', gap: 14, marginTop: 12, border: 0, background: 'none', padding: 0, textAlign: 'left', width: '100%' }}>
@@ -249,7 +250,6 @@ function Post({ ctx, it, isNew }) {
           <RoundBtn label="Ya lo terminé" onClick={() => ctx.openSheet({ t: 'add', prefill: it })} s={38}><Icon n="dtick" s={20} w={2} /></RoundBtn>
         </>}
       </div>
-      {isNew && <span style={{ position: 'absolute', right: 14, top: 12 }}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E6F04A" stroke="#141210" strokeWidth="1.5" /><path d="M12 5.8v12.4M6.6 8.9l10.8 6.2M6.6 15.1l10.8-6.2" stroke="#141210" strokeWidth="2" strokeLinecap="round" /></svg></span>}
     </div>
   )
 }
@@ -357,6 +357,25 @@ export function Notifications({ ctx }) {
     if (!it) return ctx.say('Ya no está en tu teca')
     ctx.openSheet({ t: 'detail', it })
   }
+  // Una sola lista, de lo más nuevo a lo más viejo, sin importar el tipo (avisos, referidos, guardados)
+  const filas = [
+    ...(ctx.avisos || []).map((a) => ({ fecha: a.created_at, el: (
+      <button key={'a' + a.id} className="listrow" onClick={() => ctx.tab(destinoAviso(a.url))} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
+        <span style={{ flex: 'none', width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 20, background: a.tipo === 'sube' ? 'var(--lim)' : 'var(--cell)' }}>{a.tipo === 'sube' ? '🏆' : a.tipo === 'pendiente' ? '🎬' : '👀'}</span>
+        <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{a.title}</b><div style={{ marginTop: 2 }}>{a.body}</div><div className="light" style={{ marginTop: 4 }}>{timeAgo(a.created_at)}</div></div>
+      </button>) })),
+    ...refs.map((r) => { const p = ctx.people[r.new_user]; return { fecha: r.created_at, el: (
+      <button key={'r' + r.new_user} className="listrow" disabled={!p} onClick={() => p && ctx.go('friend', { person: p })} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(r) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: p ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
+        <Avatar p={p} s={42} /><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> se sumó con tu link<div className="light" style={{ marginTop: 4 }}>{r.rewarded ? `ganaste 30 tecoins · ${timeAgo(r.created_at)}` : 'cuando cargue su primer título ganás 30'}</div></div>
+        {r.rewarded && <span className="row" style={{ gap: 4, fontWeight: 800 }}>+30 <Coin s={16} /></span>}
+      </button>) } }),
+    ...(ctx.saveRewards || []).map((r) => { const p = ctx.people[r.saver_id]; return { fecha: r.created_at, el: (
+      <button key={'s' + r.id} className="listrow" onClick={() => openMine(r.item_id)} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(r) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
+        <span onClick={(e) => { if (!p) return; e.stopPropagation(); ctx.go('friend', { person: p }) }} style={{ cursor: 'pointer' }}><Avatar p={p} s={42} /></span>
+        <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> guardó <b style={{ fontWeight: 800 }}>{r.title}</b> de tu {KINDS[r.kind]?.teca || ''}teca<div className="light" style={{ marginTop: 4 }}>ganaste 2 tecoins · {timeAgo(r.created_at)}</div></div>
+        <span className="row" style={{ gap: 4, fontWeight: 800 }}>+2 <Coin s={16} /></span>
+      </button>) } }),
+  ].sort((a, b) => new Date(b.fecha || 0).getTime() - new Date(a.fecha || 0).getTime())
   return (
     <div>
       <Back onBack={ctx.back} title="Novedades" />
@@ -371,22 +390,7 @@ export function Notifications({ ctx }) {
           <Avatar p={p} s={42} /><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name}</b> quiere ser tu amigo<div className="light" style={{ marginTop: 4 }}>{timeAgo(f.created_at)}</div></div>
           <button className="chip lim" onClick={() => accept(f)}>aceptar</button><button className="linkbtn" style={{ fontWeight: 300, fontSize: 13 }} onClick={() => reject(f)}>no</button>
         </div>) })}
-      {(ctx.avisos || []).map((a) => (
-        <button key={'a' + a.id} className="listrow" onClick={() => ctx.tab(destinoAviso(a.url))} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
-          <span style={{ flex: 'none', width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 20, background: a.tipo === 'sube' ? 'var(--lim)' : a.tipo === 'pendiente' ? 'var(--cell)' : 'var(--cell)' }}>{a.tipo === 'sube' ? '🏆' : a.tipo === 'pendiente' ? '🎬' : '👀'}</span>
-          <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{a.title}</b><div style={{ marginTop: 2 }}>{a.body}</div><div className="light" style={{ marginTop: 4 }}>{timeAgo(a.created_at)}</div></div>
-        </button>))}
-      {refs.map((r) => { const p = ctx.people[r.new_user]; return (
-        <button key={r.new_user} className="listrow" disabled={!p} onClick={() => p && ctx.go('friend', { person: p })} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(r) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: p ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
-          <Avatar p={p} s={42} /><div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> se sumó con tu link<div className="light" style={{ marginTop: 4 }}>{r.rewarded ? `ganaste 30 tecoins · ${timeAgo(r.created_at)}` : 'cuando cargue su primer título ganás 30'}</div></div>
-          {r.rewarded && <span className="row" style={{ gap: 4, fontWeight: 800 }}>+30 <Coin s={16} /></span>}
-        </button>) })}
-      {(ctx.saveRewards || []).map((r) => { const p = ctx.people[r.saver_id]; return (
-        <button key={'s' + r.id} className="listrow" onClick={() => openMine(r.item_id)} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(r) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
-          <span onClick={(e) => { if (!p) return; e.stopPropagation(); ctx.go('friend', { person: p }) }} style={{ cursor: 'pointer' }}><Avatar p={p} s={42} /></span>
-          <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{p?.name || 'Alguien'}</b> guardó <b style={{ fontWeight: 800 }}>{r.title}</b> de tu {KINDS[r.kind]?.teca || ''}teca<div className="light" style={{ marginTop: 4 }}>ganaste 2 tecoins · {timeAgo(r.created_at)}</div></div>
-          <span className="row" style={{ gap: 4, fontWeight: 800 }}>+2 <Coin s={16} /></span>
-        </button>) })}
+      {filas.map((f) => f.el)}
       {!ctx.incoming.length && !refs.length && !(ctx.saveRewards || []).length && !(ctx.avisos || []).length && <p className="pad body muted">No hay novedades por ahora.</p>}
     </div>
   )
