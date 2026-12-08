@@ -10,3 +10,10 @@ export function navidadActiva(now = Date.now()) {
   if (f === '0') return false
   return now < NAVIDAD_HASTA
 }
+
+// Ícono navideño (muérdago) en la pestaña del navegador mientras dure la Navidad.
+// En la app ya instalada en el inicio del celu el ícono no cambia (iPhone nunca; Android solo si la persona acepta).
+export function iconoNavidad() {
+  if (typeof document === 'undefined' || !navidadActiva()) return
+  document.querySelectorAll('link[rel="icon"]').forEach((l) => { l.href = '/icons/navidad/favicon-64.png'; l.type = 'image/png'; l.removeAttribute('sizes') })
+}
