@@ -76,7 +76,8 @@ export function Home({ ctx }) {
   const selEntry = entries[selIdx]
 
   const stackSel = (d) => actions.stack(d, false)
-  const done = () => { setEditing(false); setSel(null) }
+  const done = () => { setEditing(false); setSel(null); actions.clearHistory() }
+  useEffect(() => { if (editing) actions.clearHistory() }, [editing])
   const dust = dustInfo(ctx.profile.last_visit)
   const [cleaning, setCleaning] = useState(false)
   const [askPush, setAskPush] = useState(() => pushSupported() && Notification.permission === 'default' && (isStandalone() || /android/i.test(navigator.userAgent)) && !localStorage.getItem('teca.pushask') && false)
@@ -116,7 +117,9 @@ export function Home({ ctx }) {
   return (
     <div {...(editing ? {} : swipe)} style={{ paddingBottom: editing ? 320 : 0 }}>
       {editing ? (
-        <div className="top"><h1 className="h" style={{ fontSize: 30 }}>Acomodando</h1></div>
+        <div className="top"><h1 className="h" style={{ fontSize: 30 }}>Acomodando</h1>
+          <button className="iconbtn" aria-label="Deshacer" disabled={!actions.canUndo} onClick={() => { setSel(null); actions.undo() }} style={{ opacity: actions.canUndo ? 1 : .3, transition: 'opacity .2s' }}><Icon n="undo" s={19} /></button>
+        </div>
       ) : <TopBar title={<Teca pre={`Mi ${KINDS[kind].teca}`} />} ctx={ctx} />}
       <div className="pad" style={{ marginTop: 2, position: 'relative', zIndex: 5 }}>
         <div style={{ fontSize: 13, fontWeight: 800 }}>{editing ? 'Arrastrá a donde quieras' : ctx.items.length ? countsText(yItems) : 'Todavía está vacía'}</div>

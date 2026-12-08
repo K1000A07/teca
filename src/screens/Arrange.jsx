@@ -13,10 +13,39 @@ const dbMsg = (e, fallback) => (e && (e.code === '42703' || e.code === 'PGRST204
 export function useArrange(ctx, yearView = null) {
   const { uid, items, setItems, decos, setDecos, say } = ctx
   const yearNow = () => yearView || new Date().getFullYear()
+  // Deshacer: antes de cada cambio se guarda cómo estaban las cosas que toca (hasta 20 pasos)
+  const hist = useRef([])
+  const [pasos, setPasos] = useState(0)
+  function remember(it = {}, de = {}) {
+    const DEF = { stacked: false, lying: false, tilt: 0 }
+    const pick = (x, keys) => Object.fromEntries(keys.map((k) => [k, x[k] ?? DEF[k] ?? null]))
+    const prev = (xs, m) => Object.entries(m).map(([id, p]) => { const x = xs.find((y) => String(y.id) === String(id)); return x && [x.id, pick(x, Object.keys(p))] }).filter(Boolean)
+    const step = { it: prev(items, it), de: prev(decos, de) }
+    if (!step.it.length && !step.de.length) return
+    hist.current = [...hist.current, step].slice(-20)
+    setPasos(hist.current.length)
+  }
+  async function undo() {
+    const step = hist.current[hist.current.length - 1]
+    if (!step) return
+    hist.current = hist.current.slice(0, -1)
+    setPasos(hist.current.length)
+    buzz(12)
+    const it = Object.fromEntries(step.it), de = Object.fromEntries(step.de)
+    setItems((xs) => xs.map((x) => (it[x.id] ? { ...x, ...it[x.id] } : x)))
+    setDecos((xs) => xs.map((x) => (de[x.id] ? { ...x, ...de[x.id] } : x)))
+    const res = await Promise.all([
+      ...step.it.map(([id, p]) => sb.from('items').update(p).eq('id', id)),
+      ...step.de.map(([id, p]) => sb.from('user_decos').update(p).eq('id', id)),
+    ])
+    if (res.some((r) => r.error)) say('No se pudo deshacer')
+  }
+  function clearHistory() { hist.current = []; setPasos(0) }
   async function reorder(eids) {
     const pos = Object.fromEntries(eids.map((e, i) => [e, (i + 1) * 10]))
     const itemUpd = items.filter((i) => pos['i:' + i.id] !== undefined && pos['i:' + i.id] !== i.position)
     const decoUpd = decos.filter((d) => pos['d:' + d.id] !== undefined && pos['d:' + d.id] !== d.position)
+    remember(Object.fromEntries(itemUpd.map((i) => [i.id, { position: 1 }])), Object.fromEntries(decoUpd.map((d) => [d.id, { position: 1 }])))
     setItems((xs) => xs.map((x) => (pos['i:' + x.id] !== undefined ? { ...x, position: pos['i:' + x.id] } : x)))
     setDecos((xs) => xs.map((x) => (pos['d:' + x.id] !== undefined ? { ...x, position: pos['d:' + x.id] } : x)))
     const res = await Promise.all([
@@ -27,6 +56,7 @@ export function useArrange(ctx, yearView = null) {
   }
   async function orient(it, o) {
     const patch = o === 'up' ? { lying: false, tilt: 0 } : o === 'lie' ? { lying: true, tilt: 0 } : { lying: false, tilt: it.tilt ? -it.tilt : 7 }
+    remember({ [it.id]: patch })
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)))
     const { error } = await sb.from('items').update(patch).eq('id', it.id)
     if (error) say('No se pudo guardar')
@@ -35,6 +65,7 @@ export function useArrange(ctx, yearView = null) {
   async function place(d, kind) {
     const position = maxPos(kind) + 10
     const year = yearNow()
+    remember({}, { [d.id]: { teca: 1, position, year, shelf_row: 1, shelf_x: 1, stacked: 1 } })
     setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, teca: kind, position, year, shelf_row: null, shelf_x: null, stacked: false } : x)))
     const { error } = await sb.from('user_decos').update({ teca: kind, position, year, shelf_row: null, shelf_x: null, stacked: false }).eq('id', d.id)
     if (error) say(dbMsg(error, 'No se pudo guardar la deco'))
@@ -44,6 +75,7 @@ export function useArrange(ctx, yearView = null) {
   async function placeAt(d, kind, row, x) {
     const position = maxPos(kind) + 10
     const patch = { teca: kind, position, year: yearNow(), shelf_row: row, shelf_x: x, stacked: false }
+    remember({}, { [d.id]: patch })
     setDecos((xs) => xs.map((y) => (y.id === d.id ? { ...y, ...patch } : y)))
     const { error } = await sb.from('user_decos').update(patch).eq('id', d.id)
     if (error) say(dbMsg(error, 'No se pudo guardar la deco'))
@@ -56,6 +88,7 @@ export function useArrange(ctx, yearView = null) {
     await sb.from('user_decos').update({ estrenada: true }).eq('id', d.id)
   }
   async function unplace(d) {
+    remember({}, { [d.id]: { teca: 1, position: 1, stacked: 1, shelf_row: 1, shelf_x: 1 } })
     setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, teca: null, position: null, stacked: false, shelf_row: null, shelf_x: null } : x)))
     await sb.from('user_decos').update({ teca: null, position: null, stacked: false, shelf_row: null, shelf_x: null }).eq('id', d.id)
   }
@@ -79,11 +112,13 @@ export function useArrange(ctx, yearView = null) {
       const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: true })
       if (error) throw error
       const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl
+      remember({}, { [d.id]: { photo_url: url } })
       setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, photo_url: url } : x)))
       await sb.from('user_decos').update({ photo_url: url }).eq('id', d.id)
     } catch { say('No se pudo subir la foto') }
   }
   async function patchDeco(d, patch) {
+    remember({}, { [d.id]: patch })
     setDecos((xs) => xs.map((x) => (x.id === d.id ? { ...x, ...patch } : x)))
     const { error } = await sb.from('user_decos').update(patch).eq('id', d.id)
     if (error) say(dbMsg(error, 'No se pudo guardar'))
@@ -98,6 +133,7 @@ export function useArrange(ctx, yearView = null) {
       if (u.position !== undefined && u.position !== null) patch.position = u.position
       if (u.eid.startsWith('i:')) it[u.eid.slice(2)] = patch; else de[u.eid.slice(2)] = patch
     }
+    remember(it, de)
     setItems((xs) => xs.map((x) => (it[x.id] ? { ...x, ...it[x.id] } : x)))
     setDecos((xs) => xs.map((x) => (de[x.id] ? { ...x, ...de[x.id] } : x)))
     const res = await Promise.all([
@@ -114,7 +150,7 @@ export function useArrange(ctx, yearView = null) {
     const text = t.split('/').map((x) => x.trim().toUpperCase().slice(0, 14)).filter(Boolean).slice(0, 4).join('\n')
     patchDeco(d, { text: text || null })
   }
-  return { reorder, orient, place, placeAt, unplace, buy, setStyle, setPhoto, stack, writeSign, move }
+  return { reorder, orient, place, placeAt, unplace, buy, setStyle, setPhoto, stack, writeSign, move, undo, canUndo: pasos > 0, clearHistory }
 }
 
 function PriceChip({ n, state }) {
