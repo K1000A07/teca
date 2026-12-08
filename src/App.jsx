@@ -47,7 +47,7 @@ try {
 const fromMail = /access_token|type=(signup|recovery|magiclink|invite)|error_description/.test(location.hash) || new URLSearchParams(location.search).has('code')
 const landingOK = !isStandalone() && !fromLink && !fromMail && location.pathname === '/' && !new URLSearchParams(location.search).has('entrar')
 const enterMode = new URLSearchParams(location.search).get('m')
-if (!fromLink && !fromMail && !location.pathname.startsWith('/admin')) saveOrigin(isStandalone() ? 'app' : landingOK ? 'landing' : 'directo')
+if (!fromLink && !fromMail && !location.pathname.startsWith('/admin')) saveOrigin(isStandalone() ? 'app' : (landingOK || /^\/marcas\/?$/.test(location.pathname)) ? 'landing' : 'directo')
 
 // Cuenta creada hace menos de un día (para usar el regalo o la invitación guardados al crearla)
 const isNew = (p) => p?.created_at && Date.now() - new Date(p.created_at) < 864e5

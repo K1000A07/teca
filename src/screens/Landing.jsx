@@ -90,12 +90,20 @@ export default function Landing({ onEnter }) {
     else if (a === 'terms') location.href = '/terminos'
     else if (a === 'ig') window.open('https://www.instagram.com/app.teca/', '_blank', 'noopener')
     else if (a === 'tt') window.open('https://www.tiktok.com/@app.teca?lang=es', '_blank', 'noopener')
-    else {
-      const txt = a === 'how' ? 'Así de simple.' : 'Hacela'
-      const el = [...box.current.querySelectorAll('div')].find((d) => d.children.length < 3 && d.textContent.trim().startsWith(txt))
-      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 30, behavior: 'smooth' })
-    }
+    else irA(a)
   }
+  // Ir a una sección: desde el menú o al llegar desde /marcas con /#como-funciona o /#decoraciones
+  const irA = (a, smooth = true) => {
+    const txt = a === 'how' ? 'Así de simple.' : 'Hacela'
+    const el = [...box.current.querySelectorAll('div')].find((d) => d.children.length < 3 && d.textContent.trim().startsWith(txt))
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 30, behavior: smooth ? 'smooth' : 'auto' })
+  }
+  useEffect(() => {
+    const a = { '#como-funciona': 'how', '#decoraciones': 'deco' }[location.hash]
+    if (!a) return
+    const t = setTimeout(() => irA(a), 300)
+    return () => clearTimeout(t)
+  }, [kind])
 
   const hh = h || (kind === 'celu' ? 3300 : 3200)
   return (
