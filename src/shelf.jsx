@@ -1,7 +1,7 @@
 import { Luces } from './luces.jsx'
 import { useRef, useState } from 'react'
 import { paletteFor, spineSize, PPC } from './lib.js'
-import { DecoArt, SHELF_STYLES, decoSize, cuelga } from './decos.jsx'
+import { DecoArt, SHELF_STYLES, decoSize, cuelga, libre } from './decos.jsx'
 import { Dust } from './dust.jsx'
 import { buzz } from './fx.js'
 
@@ -62,8 +62,10 @@ export function layoutShelf(entries, inner, packed) {
   const piles = new Map()
   let n = 0
   const deferred = []
+  const libres = []
   for (const e of entries) {
     const r = e.ref
+    if (e.type === 'deco' && libre(r.kind)) { libres.push(e); continue }
     const spot = !packed && hasSpot(r)
     const key = spot ? `${r.shelf_row}|${rnd(r.shelf_x)}` : null
     if (e.type === 'item' && r.lying) {
@@ -116,6 +118,14 @@ export function layoutShelf(entries, inner, packed) {
       if (at == null && !ivs.length) at = 0
       if (at != null) { b.row = ri; b.left = at; rows[ri].push(b); break }
     }
+  }
+  // las que cuelgan sin ocupar lugar (medias) van donde se dejaron, por encima de lo que haya en el estante
+  for (const e of libres) {
+    const r = e.ref
+    const w = decoW(r.kind) + 6
+    const ri = !packed && hasSpot(r) ? r.shelf_row : 0
+    const left = !packed && hasSpot(r) ? Math.max(0, Math.min(r.shelf_x * inner, inner - w)) : Math.max(0, inner - w)
+    ;(rows[ri] ||= []).push({ key: e.eid, type: 'one', entries: [e], row: ri, left, w, h: decoSize(r.kind).h, libre: true })
   }
   for (let i = 0; i < rows.length; i++) rows[i] ||= []
   return rows
@@ -186,7 +196,7 @@ export function Shelf({ entries, kind, width, styleName = 'madera', editing, pac
     const rel = px - rowRect.left
     // ¿se soltó sobre una pila de libros acostados?
     let pile = null
-    const canPile = en.type === 'deco' || en.ref.lying
+    const canPile = (en.type === 'deco' && !libre(en.ref.kind)) || en.ref.lying
     if (canPile) {
       const k = pileUnder(px, py, d)
       pile = (k && all.find((b) => b.key === k)) || rows[ri]?.find((b) => b.type === 'pile' && b.key !== d.blockKey && rel >= b.left - 4 && rel <= b.left + b.w + 4)

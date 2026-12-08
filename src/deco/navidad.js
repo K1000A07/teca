@@ -1,6 +1,7 @@
 // Decos de Navidad: mismo estilo que el resto de art.js (ilustración plana, formas redondeadas, colores cálidos).
 // Diseño aprobado en el canvas "teca — Navidad". Se canjean hasta el 1/1/2027 (ver src/navidad.js); lo canjeado queda.
-// Cada deco devuelve un <svg> como texto. Las medias cuelgan del borde del estante (hangs), como el potus.
+// Cada deco devuelve un <svg> como texto. Las medias cuelgan del borde del estante (hangs), como el potus,
+// y no ocupan lugar arriba del estante (libre): ahí se pueden poner libros u otras decos.
 
 const C = {
   coral: '#EF6F5E', pink: '#F4A7C3', blush: '#F9D3DC', mustard: '#F2B63D', yellow: '#F7D74A',
@@ -80,7 +81,7 @@ export const XMAS = {
     <path d="M12 12 A 16 16 0 0 1 20 6" stroke="${C.white}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
     <path d="M6 58 L 10 42 h28 l4 16 z" fill="${C.terra}"/><rect x="8" y="42" width="32" height="4" rx="1.5" fill="${C.brown}"/><path d="M13 51 h22" stroke="${C.mustard}" stroke-width="2" stroke-dasharray="2 3"/>`) },
 
-  medias: { name: 'Medias colgantes', w: 60, h: 98, hangs: 86, draw: () => svg(60, 98, `
+  medias: { name: 'Medias colgantes', w: 60, h: 98, hangs: 86, libre: true, draw: () => svg(60, 98, `
     <rect x="2" y="4" width="56" height="8" rx="4" fill="${C.cream}"/><circle cx="6" cy="8" r="2" fill="${C.brown}"/><circle cx="54" cy="8" r="2" fill="${C.brown}"/>
     <path d="M18 12 v8 M42 12 v10" stroke="${C.ink}" stroke-width="1.4"/>
     <path d="M9 20 h18 v40 c0 5 4 8 10 8 h4 a8 8 0 0 1 0 16 h-14 c-10 0 -18 -6 -18 -16 z" fill="${C.coral}"/>
