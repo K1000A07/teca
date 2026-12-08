@@ -1,7 +1,7 @@
 import { Luces } from './luces.jsx'
 import { useRef, useState } from 'react'
 import { paletteFor, spineSize, PPC } from './lib.js'
-import { DecoArt, SHELF_STYLES, decoSize } from './decos.jsx'
+import { DecoArt, SHELF_STYLES, decoSize, cuelga } from './decos.jsx'
 import { Dust } from './dust.jsx'
 import { buzz } from './fx.js'
 
@@ -252,7 +252,7 @@ export function Shelf({ entries, kind, width, styleName = 'madera', editing, pac
                 const ownsDrag = drag && (b.entries.some((x) => x.eid === drag.eid) || b.top?.eid === drag.eid)
                 return (
                   <div key={b.key} data-pile={b.type === 'pile' ? b.key : undefined}
-                    style={{ position: 'absolute', left: b.left, bottom: 0, width: b.w, display: 'flex', flexDirection: 'column-reverse', alignItems: 'center', zIndex: ownsDrag ? 40 : undefined,
+                    style={{ position: 'absolute', left: b.left, bottom: 0, width: b.w, display: 'flex', flexDirection: 'column-reverse', alignItems: 'center', zIndex: ownsDrag ? 40 : (b.entries.concat(b.top || []).some((x) => x.type === 'deco' && cuelga(x.ref.kind)) ? 3 : undefined),
                       borderRadius: 4, boxShadow: hot ? '0 0 0 3px #E6F04A, 0 0 0 4.5px #141210' : undefined }}>
                     {b.type === 'pile'
                       ? <>{b.entries.map((e) => ent(e, b.key, <Lying it={e.ref} />))}{b.top && ent(b.top, b.key, <DecoArt d={b.top.ref} />, { marginBottom: -1 })}</>

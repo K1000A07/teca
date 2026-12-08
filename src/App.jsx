@@ -268,12 +268,13 @@ export default function App() {
     sb.from('profiles').update({ tour_seen: nuevo }).eq('id', uid).then(() => {})
   }, [profile?.tour_seen, uid])
   // Aviso de marcos de Navidad: una vez al entrar a Perfil, mientras dure la Navidad.
-  // Espera a que se haya visto el del estante de primera edición y nunca en una sesión con otro tutorial.
+  // Espera a que se haya visto el del estante de primera edición.
   const [marcosV, setMarcosV] = useState(false)
   const marcosOk = navidadActiva() && !!profile && !seenNow.includes(MARCOS_SEEN) && !estantePending && !showEstante && stack.length === 1 && stack[0].s === 'me' && !tour && !giftTour && !sheet && !askPush
   useEffect(() => {
     if (!marcosOk || marcosV) return
-    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setMarcosV(true) } }, 700)
+    // No espera a otra sesión: alcanza con que no haya otro tutorial ni ventana en pantalla (la de Navidad puede haber salido al abrir)
+    const t = setTimeout(() => { sessionStorage.setItem('teca.tutoSesion', '1'); setMarcosV(true) }, 700)
     return () => clearTimeout(t)
   }, [marcosOk, marcosV])
   const marcosSeen = useCallback(() => { setMarcosV(false); markSeenEarly(MARCOS_SEEN) }, [profile?.tour_seen, uid])

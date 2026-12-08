@@ -72,4 +72,6 @@ export function DecoArt({ d, s = 1, fit }) {
     </div>
   )
 }
+// Decos que cuelgan del borde del estante (potus, medias): van por delante de la madera
+export const cuelga = (kind) => !!ART[artKey(kind)]?.hangs
 export const placeable = (kind) => !kind.startsWith('estante_')
