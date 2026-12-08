@@ -310,7 +310,7 @@ export default function App() {
   // Festejo al completar el desafío: una vez
   const completoOk = !!desafio?.mio?.completado_at && fase(desafio) !== 'fin' && !seenNow.includes(desafioOkKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
   // Resultado final: una vez, a quien participó, el día después de que termina
-  const resultadoOk = !!desafio?.mio && fase(desafio) === 'fin' && finVisible(desafio) && !seenNow.includes(desafioFinKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
+  const resultadoOk = !navV && !!desafio?.mio && fase(desafio) === 'fin' && finVisible(desafio) && !seenNow.includes(desafioFinKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
   const ventanaOk = !navV && !navOk && !desafioV && !desafioVOk && !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
   useEffect(() => {
     if (!ventanaOk || ventana) return
