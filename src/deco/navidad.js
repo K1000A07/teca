@@ -9,6 +9,8 @@ const C = {
   sky: '#A9C6F2', lav: '#BDB5E6', cream: '#FBF1DC', terra: '#D9773F', brown: '#8B5A3C',
   ink: '#2A221E', lime: '#E6F04A', white: '#FFFFFF', gray: '#D8D2C8', black: '#1E1B1A', orange: '#E8893A',
 }
+// Contorno suave para lo blanco (barba, nieve, papel), así no se pierde sobre el fondo blanco del estante
+const O = 'stroke="#2A221E" stroke-opacity=".22" stroke-width="1"'
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="overflow:visible;display:block">${body}</svg>`
 const flame = (x, y, s = 1) => `<path d="M${x} ${y - 11 * s} C ${x + 5 * s} ${y - 5 * s}, ${x + 4 * s} ${y}, ${x} ${y} C ${x - 4 * s} ${y}, ${x - 5 * s} ${y - 5 * s}, ${x} ${y - 11 * s} Z" fill="${C.mustard}"/><path d="M${x} ${y - 6 * s} C ${x + 2 * s} ${y - 3 * s}, ${x + 2 * s} ${y}, ${x} ${y} C ${x - 2 * s} ${y}, ${x - 2 * s} ${y - 3 * s}, ${x} ${y - 6 * s} Z" fill="${C.yellow}"/><line x1="${x}" y1="${y}" x2="${x}" y2="${y + 3}" stroke="${C.ink}" stroke-width="1.4"/>`
 // piso del árbol: triángulo con la base ondulada
@@ -38,15 +40,15 @@ export const XMAS = {
   papanoel: { name: 'Papá Noel lector', w: 50, h: 74, draw: () => svg(50, 74, `
     <path d="M9 74 C 7 56, 13 42, 25 42 C 37 42, 43 56, 41 74 Z" fill="${C.coral}"/>
     <rect x="8" y="60" width="34" height="5" fill="${C.black}"/><rect x="21" y="59" width="8" height="7" rx="1" fill="${C.mustard}"/><rect x="23.5" y="61" width="3" height="3" fill="${C.black}"/>
-    <path d="M8 72 h34 v2 h-34 z" fill="${C.white}"/>
+    <path d="M8 72 h34 v2 h-34 z" fill="${C.white}" ${O}/>
     <circle cx="25" cy="30" r="11" fill="${C.blush}"/>
-    <path d="M14 31 C 14 46, 20 52, 25 52 C 30 52, 36 46, 36 31 C 33 35, 30 34, 28 36 C 26 34, 24 34, 22 36 C 20 34, 17 35, 14 31 Z" fill="${C.white}"/>
+    <path d="M14 31 C 14 46, 20 52, 25 52 C 30 52, 36 46, 36 31 C 33 35, 30 34, 28 36 C 26 34, 24 34, 22 36 C 20 34, 17 35, 14 31 Z" fill="${C.white}" ${O}/>
     <path d="M21 39 q4 -3 8 0" stroke="${C.white}" stroke-width="3.4" fill="none" stroke-linecap="round"/>
     <circle cx="21" cy="29" r="1.3" fill="${C.ink}"/><circle cx="29" cy="29" r="1.3" fill="${C.ink}"/><circle cx="18" cy="33" r="2" fill="${C.pink}"/><circle cx="32" cy="33" r="2" fill="${C.pink}"/>
-    <path d="M13 22 C 14 10, 26 4, 38 12 L 44 20 L 36 19 C 32 16, 20 16, 13 22 Z" fill="${C.coral}"/><circle cx="44" cy="21" r="3.6" fill="${C.white}"/>
-    <rect x="12" y="19" width="26" height="6" rx="3" fill="${C.white}"/>
+    <path d="M13 22 C 14 10, 26 4, 38 12 L 44 20 L 36 19 C 32 16, 20 16, 13 22 Z" fill="${C.coral}"/><circle cx="44" cy="21" r="3.6" fill="${C.white}" ${O}/>
+    <rect x="12" y="19" width="26" height="6" rx="3" fill="${C.white}" ${O}/>
     <path d="M14 54 l11 3 l11 -3 v12 l-11 3 l-11 -3 z" fill="${C.cobalt}"/><path d="M25 57 v12" stroke="${C.sky}" stroke-width="1.2"/>
-    <ellipse cx="13" cy="58" rx="3.6" ry="3" fill="${C.white}"/><ellipse cx="37" cy="58" rx="3.6" ry="3" fill="${C.white}"/>`) },
+    <ellipse cx="13" cy="58" rx="3.6" ry="3" fill="${C.white}" ${O}/><ellipse cx="37" cy="58" rx="3.6" ry="3" fill="${C.white}" ${O}/>`) },
 
   regalos: { name: 'Regalos', w: 70, h: 54, draw: () => svg(70, 54, `
     <rect x="2" y="22" width="34" height="32" rx="2" fill="${C.coral}"/><rect x="16" y="22" width="6" height="32" fill="${C.mustard}"/><rect x="2" y="34" width="34" height="6" fill="${C.mustard}"/>
@@ -103,14 +105,14 @@ export const XMAS = {
     <path d="M6 44 C 2 30, 14 18, 34 18 C 52 18, 66 24, 66 38 L 66 44 Z" fill="${C.black}"/><path d="M8 42 C 0 40, -2 32, 4 28" stroke="${C.black}" stroke-width="5" fill="none" stroke-linecap="round"/>
     <circle cx="60" cy="32" r="11" fill="${C.black}"/><path d="M52 24 l2 -9 6 6 z" fill="${C.black}"/>
     <path d="M55 32 q2.5 2 5 0 M63 32 q2.5 2 5 0" stroke="${C.white}" stroke-width="1.3" fill="none" stroke-linecap="round"/>
-    <path d="M58 22 C 60 10, 70 4, 76 12 L 74 20 C 70 20, 64 20, 58 22 Z" fill="${C.coral}"/><circle cx="75" cy="13" r="3.4" fill="${C.white}"/><path d="M56 20 Q 66 16 74 19 L 74 24 Q 66 21 57 25 Z" fill="${C.white}"/>
+    <path d="M58 22 C 60 10, 70 4, 76 12 L 74 20 C 70 20, 64 20, 58 22 Z" fill="${C.coral}"/><circle cx="75" cy="13" r="3.4" fill="${C.white}" ${O}/><path d="M56 20 Q 66 16 74 19 L 74 24 Q 66 21 57 25 Z" fill="${C.white}" ${O}/>
     <ellipse cx="50" cy="42" rx="6" ry="3" fill="${C.black}"/>`) },
 
   pandulce: { name: 'Pan dulce', w: 58, h: 40, draw: () => svg(58, 40, `
     <path d="M6 22 C 6 8, 18 2, 29 2 C 40 2, 52 8, 52 22 Z" fill="${C.terra}"/>
     <path d="M14 10 l6 5 M27 6 l2 7 M40 9 l-5 6" stroke="${C.mustard}" stroke-width="3" stroke-linecap="round"/>
     <circle cx="16" cy="18" r="2" fill="${C.coral}"/><circle cx="34" cy="17" r="2" fill="${C.green}"/><circle cx="44" cy="19" r="1.8" fill="${C.coral}"/><circle cx="24" cy="15" r="1.6" fill="${C.green}"/>
-    <path d="M4 20 h50 l-3 20 h-44 z" fill="${C.white}"/>
+    <path d="M4 20 h50 l-3 20 h-44 z" fill="${C.cream}" ${O}/>
     <path d="M4 20 q3 3 6.25 0 t6.25 0 t6.25 0 t6.25 0 t6.25 0 t6.25 0 t6.25 0 t6.25 0" stroke="${C.coral}" stroke-width="1.6" fill="none"/>
     <path d="M7 30 h44" stroke="${C.coral}" stroke-width="1.2" stroke-dasharray="3 3"/>`) },
 
@@ -126,11 +128,11 @@ export const XMAS = {
   chocolate: { name: 'Chocolatada', w: 48, h: 56, draw: () => svg(48, 56, `
     <path d="M22 26 L 30 2 a4 4 0 0 1 7 3" stroke="${C.white}" stroke-width="4.4" fill="none" stroke-linecap="round"/>
     <path d="M22 26 L 30 2 a4 4 0 0 1 7 3" stroke="${C.coral}" stroke-width="4.4" fill="none" stroke-linecap="butt" stroke-dasharray="3 3.4"/>
-    <path d="M6 24 c2 -6 8 -6 10 -3 c2 -5 10 -5 12 0 c3 -3 9 -1 9 3 z" fill="${C.white}"/>
+    <path d="M6 24 c2 -6 8 -6 10 -3 c2 -5 10 -5 12 0 c3 -3 9 -1 9 3 z" fill="${C.white}" ${O}/>
     <path d="M36 32 h4 a7 7 0 0 1 0 14 h-4" stroke="${C.coral}" stroke-width="4" fill="none"/>
     <path d="M4 24 h34 v22 a10 10 0 0 1 -10 10 h-14 a10 10 0 0 1 -10 -10 z" fill="${C.coral}"/>
     <path d="M14 36 l-3 -3 M14 36 l3 -3 M14 36 v4 M28 36 l-3 -3 M28 36 l3 -3 M28 36 v4" stroke="${C.white}" stroke-width="1.6" stroke-linecap="round"/>
-    <circle cx="21" cy="46" r="1.6" fill="${C.white}"/>`) },
+    <circle cx="21" cy="46" r="1.6" fill="${C.white}" ${O}/>`) },
 }
 
 export const XMAS_PRICE = { arbolito: 60, papanoel: 80, regalos: 50, vela: 40, reno: 70, boladenieve: 60, medias: 50, jengibre: 30, gato: 70, pandulce: 40, sidra: 50, chocolate: 40 }
