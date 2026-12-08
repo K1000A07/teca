@@ -12,6 +12,9 @@ const TZ = 'America/Argentina/Buenos_Aires'
 const DAY = 864e5
 export const desafioVentanaKey = (d) => `desafio_${d.id}`
 export const desafioOkKey = (d) => `desafio_ok_${d.id}`
+export const desafioFinKey = (d) => `desafio_fin_${d.id}`
+// Después de terminar, la tarjeta queda 1 día (para quien participó) y se va
+export const finVisible = (d) => Date.now() < new Date(d.termina).getTime() + DAY
 
 const T = () => <span className="teca">teca</span>
 // "Finde largo en teca" con la palabra teca en serif
@@ -154,7 +157,7 @@ export function DesafioCard({ ctx }) {
   useViewTracking(ref, d && ad, 'desafio_tarjeta')
   if (!d) return null
   const f = fase(d), m = d.mio
-  if (f === 'fin' && !m) return null
+  if (f === 'fin' && (!m || !finVisible(d))) return null
   const open = (e) => { e?.stopPropagation(); logAdClick(ad, 'desafio_tarjeta'); ctx.go('desafio') }
   const box = { margin: '0 20px', borderRadius: 22, overflow: 'hidden', boxShadow: 'inset 0 0 0 1.5px var(--ink)', background: '#fff', cursor: 'pointer' }
   // Toda la tarjeta abre el desafío (además del botón)
@@ -177,8 +180,9 @@ export function DesafioCard({ ctx }) {
     </div>
   </>)
   const sub = f === 'antes' ? 'Ya te anotaste' : f === 'fin' ? (m.pct === 100 ? '¡Lo completaste!' : 'Terminó el desafío') : m.pct === 100 ? '¡Lo completaste!' : 'Ya estás participando'
-  const pill = f === 'antes' ? `Empieza ${empiezaTexto(d)}` : f === 'fin' ? 'Terminó' : quedanDias(d)
-  const texto = f === 'antes' ? 'Lo que cargues desde el sábado suma solo.' : m.pct === 100 ? `Ganaste los ${m.coins} tecoins.` : f === 'fin' ? `Llegaste al ${m.pct}% y ganaste ${m.coins} tecoins.` : faltan(d)
+  const pill = f === 'antes' ? `Empieza ${empiezaTexto(d)}` : f === 'fin' ? 'Finalizado' : quedanDias(d)
+  const puestoTxt = m.puesto && m.puesto_de > 1 ? ` y quedaste ${m.puesto}º entre tus amigos` : ''
+  const texto = f === 'antes' ? 'Lo que cargues desde el sábado suma solo.' : f === 'fin' ? `Ganaste ${m.coins} tecoins${puestoTxt}.` : m.pct === 100 ? `Ganaste los ${m.coins} tecoins.` : faltan(d)
   return (<>
     {head}
     <div ref={ref} style={box} {...tap}>
@@ -401,23 +405,24 @@ export function DesafioSumaste({ up }) {
 }
 
 // ----- Festejo al completarlo -----
-export function DesafioCompleto({ ctx, onClose }) {
+export function DesafioCompleto({ ctx, onClose, final }) {
   const d = ctx.desafio
   const [rows, setRows] = useState([])
-  useEffect(() => { buzz([20, 40, 20]); const t = setTimeout(() => confetti(), 300); sb.rpc('desafio_ranking', { p_id: d.id, p_todos: false }).then(({ data }) => setRows(Array.isArray(data) ? data : [])); return () => clearTimeout(t) }, [])
+  const m = d.mio, lleno = m.pct === 100
+  useEffect(() => { buzz([20, 40, 20]); const t = setTimeout(() => { if (lleno) confetti() }, 300); sb.rpc('desafio_ranking', { p_id: d.id, p_todos: false }).then(({ data }) => setRows(Array.isArray(data) ? data : [])); return () => clearTimeout(t) }, [])
   const pos = rows.findIndex((r) => r.id === ctx.uid)
   const ver = rows.length > 1 ? rows.slice(0, 3) : []
   if (pos > 2 && rows[pos]) ver.push(rows[pos])
   return (
     <Sheet onClose={onClose}>
       <div style={{ textAlign: 'center', paddingTop: 4 }}>
-        <div className="light">Desafío completado</div>
-        <div className="row" style={{ justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 56, letterSpacing: '-0.05em', marginTop: 6 }}>+{d.mio.coins} <Coin s={50} /></div>
-        <h2 className="h" style={{ fontSize: 30, marginTop: 12 }}>¡Lo lograste!</h2>
-        <p className="body" style={{ marginTop: 8 }}>Completaste <Titulo d={d} /> al 100%.</p>
+        <div className="light">{final ? 'Terminó el desafío' : 'Desafío completado'}</div>
+        <div className="row" style={{ justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 56, letterSpacing: '-0.05em', marginTop: 6 }}>+{m.coins} <Coin s={50} /></div>
+        <h2 className="h" style={{ fontSize: 30, marginTop: 12 }}>{lleno ? '¡Lo lograste!' : m.coins ? `Llegaste al ${m.pct}%` : 'Esta vez no sumaste'}</h2>
+        <p className="body" style={{ marginTop: 8 }}>{lleno ? <>Completaste <Titulo d={d} /> al 100%.</> : m.coins ? <>Ganaste {m.coins} tecoins en <Titulo d={d} />.</> : <>No llegaste a sumar en <Titulo d={d} />. Atento al próximo desafío.</>}</p>
       </div>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 18 }}><span style={{ fontWeight: 800, fontSize: 26, letterSpacing: '-0.045em' }}>100% <span style={{ fontWeight: 300, fontSize: 14, letterSpacing: 0 }}>completado</span></span><span style={{ fontWeight: 800, fontSize: 14 }}>{d.mio.coins} de 250</span></div>
-      <div style={{ marginTop: 8 }}><Barra pct={100} /></div>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 18 }}><span style={{ fontWeight: 800, fontSize: 26, letterSpacing: '-0.045em' }}>{m.pct}% <span style={{ fontWeight: 300, fontSize: 14, letterSpacing: 0 }}>completado</span></span><span style={{ fontWeight: 800, fontSize: 14 }}>{m.coins} de 250</span></div>
+      <div style={{ marginTop: 8 }}><Barra pct={m.pct} /></div>
       {ver.length > 0 && (
         <div style={{ marginTop: 16, padding: 14, borderRadius: 18, background: 'var(--cell)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }}>
           <div className="row" style={{ justifyContent: 'space-between', fontWeight: 800, fontSize: 15 }}><span>Entre tus amigos quedaste</span><span style={{ fontSize: 22, letterSpacing: '-0.04em' }}>{pos + 1}º</span></div>

@@ -22,7 +22,7 @@ create table if not exists public.desafios (
 -- ===== El desafío =====
 --                                                                    se anota desde       cuenta desde         termina (no incluido)  quién lo ve
 insert into public.desafios (id, titulo, abre, empieza, termina, quien_lo_ve) values
-  ('finde-largo-2026', 'Finde largo en teca', '2026-12-02 00:00-03', '2026-12-05 00:00-03', '2026-12-09 00:00-03', 'yo')
+  ('finde-largo-2026', 'Finde largo en teca', '2026-12-02 00:00-03', '2026-12-05 00:00-03', '2026-12-09 00:00-03', 'todos')
 on conflict (id) do update set titulo = excluded.titulo, abre = excluded.abre, empieza = excluded.empieza,
   termina = excluded.termina, quien_lo_ve = excluded.quien_lo_ve;
 
@@ -87,11 +87,11 @@ $$;
 -- Estado del desafío actual para mí. Si estoy anotada: marca el día de hoy y me da los tecoins nuevos.
 create or replace function public.desafio_actual()
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare d desafios; pa desafio_participantes; c record; hoy date; delta int; dados int; bonus int; amigos jsonb; n int; mio jsonb;
+declare d desafios; pa desafio_participantes; c record; hoy date; delta int; dados int; bonus int; amigos jsonb; n int; mio jsonb; puesto int; puesto_de int;
 begin
   if auth.uid() is null then return null; end if;
   select * into d from desafios
-    where (quien_lo_ve = 'todos' or public.is_founder()) and now() >= abre and now() < termina + interval '3 days'
+    where (quien_lo_ve = 'todos' or public.is_founder()) and now() >= abre and now() < termina + interval '1 day'
     order by empieza desc limit 1;
   if d.id is null then return null; end if;
 
@@ -114,7 +114,14 @@ begin
       update desafio_participantes set completado_at = coalesce(completado_at, now()) where desafio_id = d.id and user_id = auth.uid();
     end if;
     select * into pa from desafio_participantes where desafio_id = d.id and user_id = auth.uid();
-    mio := jsonb_build_object(
+    -- Puesto entre tus amigos (mismo orden que el ranking: %, quien terminó antes, quien se anotó antes)
+    select count(*) filter (where true), max(pos) filter (where uid = auth.uid()) into puesto_de, puesto from (
+      select q.user_id uid, row_number() over (order by c2.pct desc, q.completado_at asc nulls last, q.anotado_at) pos
+      from desafio_participantes q cross join lateral desafio_calc(d.id, q.user_id) c2
+      where q.desafio_id = d.id and (q.user_id = auth.uid() or exists (select 1 from friendships f where f.status = 'accepted'
+        and ((f.requester = auth.uid() and f.addressee = q.user_id) or (f.addressee = auth.uid() and f.requester = q.user_id))))
+    ) r;
+    mio := jsonb_build_object('puesto', puesto, 'puesto_de', puesto_de,
       'anotado_at', pa.anotado_at, 'dias', to_jsonb(pa.dias), 'libros', c.libros, 'pelis', c.pelis, 'invito', c.invito,
       'pct', c.pct, 'coins', c.coins, 'completado_at', pa.completado_at);
   end if;

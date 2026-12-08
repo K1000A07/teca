@@ -28,7 +28,7 @@ import { ImportVentana, VENTANA_SEEN } from './screens/ImportVentana.jsx'
 import { GuardadosNovedadVentana, GUARD_NOVEDAD_SEEN, GUARD_NOVEDAD_ON } from './screens/GuardadosNovedad.jsx'
 import { GoodreadsFechasVentana, FECHAS_SEEN } from './screens/GoodreadsFechasVentana.jsx'
 import { sinFechaEfectiva } from './importar.js'
-import { DesafioScreen, DesafioVentana, DesafioCompleto, desafioVentanaKey, desafioOkKey, fase, anotarme } from './screens/Desafio.jsx'
+import { DesafioScreen, DesafioVentana, DesafioCompleto, desafioVentanaKey, desafioOkKey, desafioFinKey, finVisible, fase, anotarme } from './screens/Desafio.jsx'
 import { Profile, Settings, Privacy, Policy, PolicyBody, Terms, TermsBody, Tecoins, Install, Clubs, EditProfile, Gifts, GiftSheet } from './screens/Profile.jsx'
 
 // Guardamos el código de regalo del link (?regalo=...) hasta que la persona tenga su perfil
@@ -277,7 +277,9 @@ export default function App() {
   }, [profile?.tour_seen, uid])
   const desafioVSeen = useCallback(() => { setDesafioV(false); if (desafio) markSeen(desafioVentanaKey(desafio)) }, [desafio, markSeen])
   // Festejo al completar el desafío: una vez
-  const completoOk = !!desafio?.mio?.completado_at && !seenNow.includes(desafioOkKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
+  const completoOk = !!desafio?.mio?.completado_at && fase(desafio) !== 'fin' && !seenNow.includes(desafioOkKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
+  // Resultado final: una vez, a quien participó, el día después de que termina
+  const resultadoOk = !!desafio?.mio && fase(desafio) === 'fin' && finVisible(desafio) && !seenNow.includes(desafioFinKey(desafio)) && !sheet && !tour && !giftTour && !askPush && !desafioV
   const ventanaOk = !desafioV && !desafioVOk && !!profile && !profile.importar_hecha && !seenNow.includes(VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
   useEffect(() => {
     if (!ventanaOk || ventana) return
@@ -383,6 +385,7 @@ export default function App() {
       {fechasV && <GoodreadsFechasVentana onLater={fechasSeen} onImport={() => { fechasSeen(); go('importar') }} />}
       {desafioV && desafio && <DesafioVentana ctx={ctx} onLater={desafioVSeen} onJoin={() => { desafioVSeen(); anotarme(ctx) }} />}
       {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}
+      {resultadoOk && <DesafioCompleto ctx={ctx} final onClose={() => markSeen(desafioFinKey(desafio))} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
       {aperturaAd && <AperturaAd ad={aperturaAd} onDone={() => setAperturaAd(null)} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}
