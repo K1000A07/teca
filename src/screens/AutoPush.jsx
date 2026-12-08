@@ -4,8 +4,8 @@ import { timeAgo } from '../lib.js'
 
 // Panel › Notificaciones › Automáticas: reglas armadas con piezas que se combinan.
 // La base las revisa cada 15 minutos (supabase/33_avisos_automaticos.sql) y api/push-auto.js manda los avisos.
-export const OPENS = [['/app', 'Mi teca'], ['/app?tab=friends', 'Amigos'], ['/app?tab=rank', 'Ranking'], ['/app?tab=me', 'Mi perfil']]
-const TRIGGERS = [['alta', 'Después de crear la cuenta'], ['inactivo', 'Cuando deja de entrar'], ['fecha', 'Día y hora fijos'], ['podio_sube', 'Entra al podio'], ['podio_baja', 'Sale del podio']]
+export const OPENS = [['/app', 'Mi teca'], ['/app?tab=friends', 'Amigos'], ['/app?tab=news', 'Novedades'], ['/app?tab=rank', 'Ranking'], ['/app?tab=me', 'Mi perfil']]
+const TRIGGERS = [['alta', 'Después de crear la cuenta'], ['inactivo', 'Cuando deja de entrar'], ['fecha', 'Día y hora fijos'], ['podio_sube', 'Entra al podio'], ['podio_baja', 'Sale del podio'], ['solicitud', 'Recibe una solicitud de amistad']]
 const ORIGENES = [['invitacion', 'Invitación personal'], ['regalo', 'Link de regalo'], ['landing', 'appteca.com.ar'], ['directo', 'Directo a la app'], ['app', 'App instalada'], ['none', 'Sin dato']]
 const CELUS = [['ios_app', 'iPhone con la app'], ['ios_web', 'iPhone en Safari'], ['android', 'Android'], ['desktop', 'Compu']]
 const UNITS = [[1, 'minutos'], [60, 'horas'], [1440, 'días']]
@@ -18,7 +18,7 @@ const label = (list, k) => list.find(([v]) => v === k)?.[1] || k
 
 export function describe(r) {
   const a = r.audience || {}
-  const when = r.trigger === 'podio_sube' ? 'entra al top 3 del ranking' : r.trigger === 'podio_baja' ? 'sale del top 3 del ranking'
+  const when = r.trigger === 'solicitud' ? 'le mandan una solicitud de amistad' : r.trigger === 'podio_sube' ? 'entra al top 3 del ranking' : r.trigger === 'podio_baja' ? 'sale del top 3 del ranking'
     : r.trigger === 'fecha' ? (r.send_at ? new Date(r.send_at).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'sin fecha')
     : r.trigger === 'inactivo' ? `${delayText(r.delay_minutes)} sin entrar` : `${delayText(r.delay_minutes)} después de crear la cuenta`
   const who = []
@@ -125,7 +125,8 @@ export function AutoPanel({ say }) {
           <label className="field" style={{ marginTop: 0 }}><span className="light">Nombre (solo lo ves vos)</span><input className="input" value={d.name} onChange={(e) => set('name', e.target.value)} /></label>
 
           <Field t="Cuándo"><Chips list={TRIGGERS} value={d.trigger} onPick={(k) => set('trigger', k)} /></Field>
-          {d.trigger.startsWith('podio') ? <p style={{ fontWeight: 300, fontSize: 14, marginTop: 8 }}>Ranking general del año, de toda la app. Podés usar {'{nombre}'} en el título o el texto.</p>
+          {d.trigger === 'solicitud' ? <p style={{ fontWeight: 300, fontSize: 14, marginTop: 8 }}>Apenas alguien le manda una solicitud. Podés usar {'{nombre}'} (quien la manda) en el título o el texto.</p>
+            : d.trigger.startsWith('podio') ? <p style={{ fontWeight: 300, fontSize: 14, marginTop: 8 }}>Ranking general del año, de toda la app. Podés usar {'{nombre}'} en el título o el texto.</p>
             : d.trigger === 'fecha'
             ? <input className="input" type="datetime-local" style={{ marginTop: 8, maxWidth: 260 }} value={toLocal(d.send_at)} onChange={(e) => set('send_at', e.target.value ? new Date(e.target.value).toISOString() : null)} />
             : <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
@@ -162,10 +163,11 @@ export function AutoPanel({ say }) {
             <div style={{ flex: 1, minWidth: 0 }}><div className="between"><b style={{ fontSize: 14 }}>{(d.title || 'Título del aviso').replaceAll('{nombre}', 'Cami')}</b><span className="muted" style={{ fontSize: 12 }}>ahora</span></div><div style={{ fontSize: 14, fontWeight: 300, marginTop: 2 }}>{(d.body || 'El texto aparece acá.').replaceAll('{nombre}', 'Cami')}</div></div>
           </div>
           <p className="muted" style={{ fontSize: 13, marginTop: 14, lineHeight: 1.45 }}>
-            {d.trigger.startsWith('podio') ? `Le llega cada vez que ${d.trigger === 'podio_sube' ? 'entra al' : 'sale del'} top 3, como máximo un aviso del podio por día (si vuelve a cambiar ese día, se actualiza en Novedades sin otro aviso). Queda siempre en Novedades; el push, a quien tiene los avisos activados.`
+            {d.trigger === 'solicitud' ? 'Le llega cada vez que alguien le manda una solicitud de amistad, como máximo una vez por día por la misma persona. Sale en el momento, a quien tiene los avisos activados y no los apagó en Ajustes. La solicitud queda siempre en Novedades.'
+              : d.trigger.startsWith('podio') ? `Le llega cada vez que ${d.trigger === 'podio_sube' ? 'entra al' : 'sale del'} top 3, como máximo un aviso del podio por día (si vuelve a cambiar ese día, se actualiza en Novedades sin otro aviso). Queda siempre en Novedades; el push, a quien tiene los avisos activados.`
               : d.trigger === 'alta' ? 'Le llega una sola vez a cada persona. Si a esa hora no tiene los avisos activados, le llega cuando los active, dentro de los primeros 3 días.'
               : d.trigger === 'inactivo' ? 'Le llega una vez por cada vez que deja de entrar. Si vuelve y otra vez deja, le vuelve a llegar.'
-              : 'Sale en la primera revisión después de esa hora, a quienes tengan los avisos activados.'} Las reglas se revisan cada 15 minutos y se mandan solo si están prendidas.
+              : 'Sale en la primera revisión después de esa hora, a quienes tengan los avisos activados.'}{d.trigger === 'solicitud' ? ' Se manda solo si la regla está prendida.' : ' Las reglas se revisan cada 15 minutos y se mandan solo si están prendidas.'}
           </p>
         </div>
       </div>}

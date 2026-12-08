@@ -30,3 +30,13 @@ export async function disablePush() {
   await sub.unsubscribe()
   import('./device.js').then((m) => m.reportDevice())
 }
+
+// Push a quien recibe una solicitud de amistad (la base decide si corresponde: supabase/54)
+export async function avisarSolicitud(to) {
+  try {
+    const { data } = await sb.auth.getSession()
+    const token = data.session?.access_token
+    if (!token || !to) return
+    fetch('/api/notify-save', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ tipo: 'solicitud', to }) }).catch(() => {})
+  } catch {}
+}

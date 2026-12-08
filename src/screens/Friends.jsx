@@ -3,6 +3,7 @@ import { YearChips, countsText, inYear, yearOf } from '../years.jsx'
 import { BrowseBar, ListView, useBrowse, firstTeca } from '../browse.jsx'
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
+import { avisarSolicitud } from '../push.js'
 import { Avatar, Back, Coin, Cover, Icon, Sheet, Stars, Teca, useWidth } from '../ui.jsx'
 import { Shelf, buildEntries } from '../shelf.jsx'
 import { KINDS, timeAgo, dustInfo } from '../lib.js'
@@ -29,6 +30,7 @@ function PeopleSearch({ ctx, q, setQ, autoFocus = false, placeholder = '@juli' }
   async function ask(p) {
     const { error } = await sb.from('friendships').insert({ requester: ctx.uid, addressee: p.id })
     if (error) return ctx.say(error.code === '23505' ? 'Ya hay una solicitud entre ustedes' : 'No se pudo mandar')
+    avisarSolicitud(p.id)
     ctx.say(`Le mandaste solicitud a ${p.name}`); ctx.reload()
   }
   return (
@@ -142,6 +144,7 @@ export function AmigosLista({ ctx, person }) {
   async function sumar(p) {
     const { error } = await sb.from('friendships').insert({ requester: ctx.uid, addressee: p.id })
     if (error) return ctx.say(error.code === '23505' ? 'Ya hay una solicitud entre ustedes' : 'No se pudo mandar')
+    avisarSolicitud(p.id)
     ctx.say(`Le mandaste solicitud a ${p.name}`); ctx.reload()
   }
   const total = base ? base.length : null
@@ -289,6 +292,7 @@ export function FriendTeca({ ctx, person: initial }) {
   async function ask() {
     const { error } = await sb.from('friendships').insert({ requester: ctx.uid, addressee: person.id })
     if (error) return ctx.say(error.code === '23505' ? 'Ya hay una solicitud entre ustedes' : 'No se pudo mandar')
+    avisarSolicitud(person.id)
     ctx.say(`Le mandaste solicitud a ${person.name}`); ctx.reload()
   }
   async function accept() { await sb.from('friendships').update({ status: 'accepted' }).eq('id', rel.id); ctx.say('¡Ahora son amigos!'); ctx.reload() }

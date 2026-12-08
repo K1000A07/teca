@@ -128,6 +128,13 @@ export function Settings({ ctx }) {
     if (push === 'unsupported') return ctx.say(/iphone|ipad/i.test(navigator.userAgent) ? 'En iPhone primero agregá teca a tu inicio y abrila desde ahí.' : 'Este navegador no permite avisos.')
     try { setPush((await enablePush(ctx.uid)) ? 'on' : await pushStatus()) } catch { ctx.say('No se pudieron activar los avisos') }
   }
+  const [avisoSol, setAvisoSol] = useState(ctx.profile.aviso_solicitudes !== false)
+  async function toggleAvisoSol() {
+    const v = !avisoSol; setAvisoSol(v)
+    const { data, error } = await sb.from('profiles').update({ aviso_solicitudes: v }).eq('id', ctx.uid).select().single()
+    if (error) { setAvisoSol(!v); return ctx.say('No se pudo guardar') }
+    ctx.setProfile(data)
+  }
   const TECAS = [[null, 'La que más tenés'], ['book', 'Libros'], ['movie', 'Pelis'], ['show', 'Series']]
   const curT = TECAS.findIndex(([k]) => k === (ctx.profile.default_teca || null))
   async function cycleTeca() {
@@ -144,7 +151,7 @@ export function Settings({ ctx }) {
         <Group t="Privacidad"><Row t="Quién ve qué" v={ctx.profile.teca_public ? 'Todos' : 'Amigos'} onClick={() => ctx.go('privacy')} /><Row t="Usuarios bloqueados" v={ctx.blocks?.length ? String(ctx.blocks.length) : 'Ninguno'} onClick={() => ctx.go('bloqueados')} /><Row t="Política de privacidad" onClick={() => ctx.go('policy')} /><Row t="Términos y condiciones" onClick={() => ctx.go('terms')} /></Group>
         <Group t="Tu teca"><Row t="La que se ve primero" v={TECAS[Math.max(0, curT)][1]} onClick={cycleTeca} /></Group>
         <Group t="Datos"><button onClick={abrirImportar} className="between" style={{ width: '100%', border: 0, background: 'none', padding: '13px 0', borderBottom: '1px solid var(--line)', textAlign: 'left' }}><span><span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em' }}>Importar títulos</span><br /><span style={{ fontWeight: 300, fontSize: 12.5, color: 'var(--gris)' }}>Goodreads o Letterboxd · 150 tecoins</span></span><span style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>{!(ctx.profile.tour_seen || []).includes('importar_fila') && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }} />}<span style={{ fontWeight: 300, fontSize: 14, color: 'var(--gris)' }}>›</span></span></button></Group>
-        <Group t="La app"><Row t="Notificaciones en el celu" toggle={push === 'on'} onClick={togglePush} /><Row t="Instalar en tu celu" onClick={() => ctx.go('install')} /><Row t="Escribinos" onClick={() => ctx.go('contacto')} /><Row t="Ver el tutorial de nuevo" onClick={ctx.startTour} /><Row t="Cómo se suman tecoins" onClick={() => ctx.go('tecoins')} /></Group>
+        <Group t="La app"><Row t="Notificaciones en el celu" toggle={push === 'on'} onClick={togglePush} />{push === 'on' && <Row t="Avisos de solicitudes de amistad" toggle={avisoSol} onClick={toggleAvisoSol} />}<Row t="Instalar en tu celu" onClick={() => ctx.go('install')} /><Row t="Escribinos" onClick={() => ctx.go('contacto')} /><Row t="Ver el tutorial de nuevo" onClick={ctx.startTour} /><Row t="Cómo se suman tecoins" onClick={() => ctx.go('tecoins')} /></Group>
         {ctx.profile.is_admin && <Group t="Solo para vos"><Row t="Links de regalo" v="tecoins" onClick={() => ctx.go('gifts')} /></Group>}
         <div style={{ marginTop: 22 }}><button className="btn white" onClick={() => sb.auth.signOut()}>Cerrar sesión</button></div>
       </div>
