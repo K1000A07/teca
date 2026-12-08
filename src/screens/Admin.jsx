@@ -6,7 +6,7 @@ import { GiftsPanel } from './Profile.jsx'
 import { Review } from './Detail.jsx'
 import { BudgetPanel, DocsPanel } from './Work.jsx'
 import { AdsPanel } from './Ads.jsx'
-import { MetasPanel } from './Metas.jsx'
+import { MetasPanel, METAS } from './Metas.jsx'
 import { MessagesPanel } from './Messages.jsx'
 import { AutoPanel } from './AutoPush.jsx'
 
@@ -237,6 +237,97 @@ function UserRow({ u, open, onToggle, canManage, onMenu }) {
   </>)
 }
 
+// Íconos del menú lateral (trazo, heredan el color del texto)
+const ICO = {
+  resumen: <><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></>,
+  metas: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+  usuarios: <><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6 7-6s7 2 7 6" /><path d="M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5" /></>,
+  actividad: <path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5l3-.8 3.7 15.5-3 .8z" />,
+  impresiones: <><path d="M3 10v4h3l7 5V5L6 10z" /><path d="M17 9a4 4 0 0 1 0 6" /></>,
+  mensajes: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m3 7 9 6 9-6" /></>,
+  avisos: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></>,
+  links: <><rect x="3" y="9" width="18" height="12" rx="2" /><path d="M12 9v12M3 13h18M12 9C10 4 6 5 7 8M12 9c2-5 6-4 5-1" /></>,
+  presupuesto: <><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M16 12.5h2M3 10h18" /></>,
+  docs: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,
+}
+const Ico = ({ k, s = 18 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICO[k]}</svg>
+const ini = (x) => (x || '?').trim().charAt(0).toLowerCase()
+const H2 = { margin: 0, fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em' }
+
+// Donut de origen: cada grupo es un arco
+function OriginDonut({ users }) {
+  const g = {}; users.forEach((u) => { const o = origOf(u); g[o] = (g[o] || 0) + 1 })
+  const rows = Object.entries(g).sort((a, b) => (a[0] === 'none') - (b[0] === 'none') || b[1] - a[1])
+  const tot = users.length || 1
+  let acc = 0
+  const det = {}; users.forEach((u) => { const o = origOf(u), d = origDetail(u); if (d && (o === 'invitacion' || o === 'regalo')) det[(o === 'invitacion' ? '@' : '') + d] = (det[(o === 'invitacion' ? '@' : '') + d] || 0) + 1 })
+  const top = Object.entries(det).sort((a, b) => b[1] - a[1]).slice(0, 4)
+  return (
+    <section className="adm-card">
+      <div className="between"><h2 style={H2}>De dónde vienen</h2><span className="adm-tape">{users.length}</span></div>
+      <div className="row" style={{ gap: 16, marginTop: 14, alignItems: 'center' }}>
+        <svg width="118" height="118" viewBox="0 0 42 42" role="img" aria-label={rows.map(([o, n]) => `${ORIG[o] || o}: ${n}`).join(', ')} style={{ flex: 'none' }}>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--cell)" strokeWidth="6" />
+          {rows.map(([o, n]) => { const p = (n / tot) * 100; const el = <circle key={o} cx="21" cy="21" r="15.9" fill="none" stroke={ORIG_BG[o] || 'var(--cel)'} strokeWidth="6" strokeDasharray={`${p} ${100 - p}`} strokeDashoffset={25 - acc} />; acc += p; return el })}
+        </svg>
+        <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 7, fontSize: 13 }}>
+          {rows.map(([o, n]) => <div key={o} className="row" style={{ gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 99, flex: 'none', background: ORIG_BG[o] || 'var(--cel)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }} /><span style={{ flex: 1, fontWeight: 300 }}>{ORIG[o] || o}</span><b>{n}</b></div>)}
+        </div>
+      </div>
+      {top.length > 0 && <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 12 }}>{top.map(([d, n]) => <span key={d} className="chip" style={{ fontSize: 12, padding: '4px 10px' }}>{d} · {n}</span>)}</div>}
+    </section>
+  )
+}
+
+function DayBars({ items }) {
+  const days = [...Array(14)].map((_, i) => { const d = new Date(Date.now() - (13 - i) * DAY); d.setHours(0, 0, 0, 0); return d })
+  const counts = days.map((d) => items.filter((it) => { const t = new Date(it.created_at); return t >= d && t < new Date(d.getTime() + DAY) }).length)
+  const max = Math.max(1, ...counts)
+  const k = { book: 0, movie: 0, show: 0 }; items.forEach((it) => { if (new Date(it.created_at) >= days[0] && k[it.kind] !== undefined) k[it.kind]++ })
+  const t = k.book + k.movie + k.show || 1
+  return (
+    <section className="adm-card">
+      <div className="between"><h2 style={H2}>Títulos por día</h2><span className="adm-tape" style={{ background: 'var(--cel)' }}>14 DÍAS</span></div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 116, marginTop: 14 }}>
+        {counts.map((c, i) => <div key={i} title={`${days[i].toLocaleDateString('es-AR')}: ${c}`} style={{ flex: 1, height: `${Math.max(3, (c / max) * 100)}%`, background: i === 13 ? 'var(--lim)' : 'var(--cel)', borderRadius: '5px 5px 2px 2px', boxShadow: i === 13 ? 'inset 0 0 0 1.5px var(--ink)' : 'none' }} />)}
+      </div>
+      <div className="between" style={{ fontSize: 11, fontWeight: 300, marginTop: 6 }}><span>{days[0].getDate()}/{days[0].getMonth() + 1}</span><span>Hoy</span></div>
+      <div className="row" style={{ gap: 12, fontSize: 12.5, marginTop: 10, flexWrap: 'wrap' }}>
+        <span><b>{Math.round((k.book / t) * 100)}%</b> <span style={{ fontWeight: 300 }}>libros</span></span>
+        <span><b>{Math.round((k.movie / t) * 100)}%</b> <span style={{ fontWeight: 300 }}>pelis</span></span>
+        <span><b>{Math.round((k.show / t) * 100)}%</b> <span style={{ fontWeight: 300 }}>series</span></span>
+      </div>
+    </section>
+  )
+}
+
+const MOTIVO = { idea: 'Una idea', error: 'Algo no anda', otra: 'Otra cosa' }
+function Pendientes({ msgs, byId, onOpen }) {
+  return (
+    <section className="adm-card">
+      <div className="between"><h2 style={{ ...H2, display: 'flex', alignItems: 'center', gap: 8 }}>Pendientes {msgs.length > 0 && <span style={{ width: 9, height: 9, borderRadius: 99, background: 'var(--lim)', boxShadow: '0 0 0 1.5px var(--ink)' }} />}</h2><button type="button" className="linkbtn" style={{ fontWeight: 800, fontSize: 12.5, textDecoration: 'underline' }} onClick={onOpen}>Ver todos</button></div>
+      <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+        {!msgs.length && <div style={{ background: 'var(--cell)', borderRadius: 18, padding: '14px 16px', fontSize: 13.5, fontWeight: 300 }}>Nada por responder.</div>}
+        {msgs.slice(0, 3).map((m, i) => (
+          <button type="button" key={m.id} onClick={onOpen} className="row" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit', color: 'var(--ink)', gap: 10, textAlign: 'left', cursor: 'pointer', border: 0, borderRadius: 18, padding: '10px 12px', background: i === 0 ? 'var(--cell)' : '#fff', boxShadow: i === 0 ? 'none' : 'inset 0 0 0 1.5px var(--ink)' }}>
+            <span className="adm-ini" style={{ width: 34, height: 34, fontSize: 18, background: ['var(--lim)', 'var(--cel)', '#F4D8CE'][i] }}>{ini(byId[m.user_id]?.name || m.email)}</span>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 800, fontSize: 13 }}>{(byId[m.user_id]?.name || m.email || 'Alguien').split(' ')[0]} · {MOTIVO[m.motivo] || m.motivo || 'Mensaje'}</span><span style={{ display: 'block', fontWeight: 300, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.body}</span></span>
+            <span className="chip" style={{ fontSize: 12, padding: '5px 10px', flex: 'none' }}>Abrir</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const LANZ = new Date('2026-12-14T00:00:00-03:00')
+function saludoFecha() {
+  const hoy = new Date()
+  const f = hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const d = Math.ceil((LANZ - hoy) / DAY)
+  return f.charAt(0).toUpperCase() + f.slice(1) + (d > 1 ? ` · faltan ${d} días para el 14/12` : d === 1 ? ' · mañana es el 14/12' : '')
+}
+
 export function AdminApp({ session, profile, say }) {
   const [tab, setTab] = useState('resumen')
   const [users, setUsers] = useState(null)
@@ -250,6 +341,9 @@ export function AdminApp({ session, profile, say }) {
   const [menu, setMenu] = useState(null)
   const [perms, setPerms] = useState(null)
   const [borrar, setBorrar] = useState(null)
+  const [side, setSide] = useState(() => { try { return localStorage.getItem('teca.adminSide') !== 'cerrado' } catch { return true } })
+  const [nuevos, setNuevos] = useState([])
+  const toggleSide = () => setSide((v) => { try { localStorage.setItem('teca.adminSide', v ? 'cerrado' : 'abierto') } catch {} return !v })
   const ALL = PERMS.map(([k]) => k)
   // Qué puede hacer esta cuenta en el panel (si todavía no se corrió el SQL 23, vale lo de antes: administradora = todo)
   useEffect(() => {
@@ -267,6 +361,11 @@ export function AdminApp({ session, profile, say }) {
     const since = new Date(Date.now() - 15 * DAY).toISOString()
     fetchAllRows((a, b) => sb.from('items').select('id,created_at').gte('created_at', since).order('created_at', { ascending: false }).order('id').range(a, b)).then(setRecent)
   }, [access])
+  // Mensajes sin leer: punto en el menú y bloque de Pendientes en el resumen
+  useEffect(() => {
+    if (!access || !can('mensajes')) return
+    sb.from('contact_messages').select('id,user_id,motivo,body,email,created_at').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(50).then(({ data }) => setNuevos(data || []))
+  }, [access, tab])
   const byId = useMemo(() => Object.fromEntries((users || []).map((u) => [u.id, u])), [users])
 
   if (!access) return <p className="body muted" style={{ padding: 40 }}>Cargando…</p>
@@ -293,40 +392,107 @@ export function AdminApp({ session, profile, say }) {
   if (!mine) { if (firstTab) setTimeout(() => setTab(firstTab)); return null }
   const group = GROUPS.work.some(([k]) => k === tab) ? 'work' : 'app'
   const T = GROUPS[group]
+  const LABEL = Object.fromEntries([...GROUPS.app, ...GROUPS.work])
+  const nombre = (profile?.name || '').split(' ')[0] || profile?.username || ''
+  const navBtn = ([k, l]) => (
+    <button key={k} type="button" onClick={() => setTab(k)} className={`adm-nav ${tab === k ? 'on' : ''}`} title={side ? undefined : l} aria-label={side ? undefined : l}>
+      <Ico k={k} />
+      {side && <span style={{ flex: 1 }}>{l}</span>}
+      {side && k === 'mensajes' && nuevos.length > 0 && <span className="adm-badge">{nuevos.length}</span>}
+      {!side && k === 'mensajes' && nuevos.length > 0 && <span className="dot" style={{ top: 6, right: 6 }} />}
+    </button>
+  )
+  const semana = users ? users.filter((u) => new Date(u.signed_up) > week).length : 0
+  const meta = METAS[0]
+  const reg = users ? users.filter((u) => !u.is_founder).length : 0
+  const pct = Math.min(100, Math.round((reg / meta.meta) * 100))
   return (
-    <div className="admin">
-      <header className="between" style={{ flexWrap: 'wrap', gap: 16, padding: '28px 0 8px' }}>
-        <div className="row" style={{ gap: 14, alignItems: 'baseline' }}><span className="serif" style={{ fontSize: 54, lineHeight: .8 }}>teca</span><span className="tape" style={{ fontSize: 11, padding: '5px 9px' }}>PANEL</span></div>
-        <div className="row" style={{ gap: 12 }}>
-          <a href="/app" className="chip" style={{ textDecoration: 'none' }}>Ir a la app</a>
-          <Avatar p={profile} s={38} />
-          <button className="linkbtn" style={{ fontWeight: 300 }} onClick={() => sb.auth.signOut()}>Salir</button>
-        </div>
-      </header>
-      <div className="row" style={{ gap: 0, marginTop: 14, background: 'var(--cell)', borderRadius: 99, padding: 4, width: 'fit-content' }}>
-        {[['app', 'La app'], ['work', 'Tablero de trabajo']].filter(([g]) => GROUPS[g].length).map(([g, l]) => <button key={g} onClick={() => group !== g && setTab(GROUPS[g][0][0])} style={{ border: 0, borderRadius: 99, padding: '11px 22px', fontWeight: 800, fontSize: 15.5, letterSpacing: '-0.02em', cursor: 'pointer', background: group === g ? 'var(--ink)' : 'transparent', color: group === g ? 'var(--lim)' : 'var(--ink)' }}>{l}</button>)}
-      </div>
-      <nav className="row" style={{ gap: 4, padding: '14px 0 22px', flexWrap: 'wrap', borderBottom: '1.5px solid rgba(20,18,16,.12)', marginBottom: 24 }}>{T.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ border: 0, background: 'none', padding: '8px 12px', fontWeight: tab === k ? 800 : 300, fontSize: 15, cursor: 'pointer', color: 'var(--ink)', boxShadow: tab === k ? 'inset 0 -3px 0 var(--ink)' : 'none' }}>{l}</button>)}</nav>
+    <div className="adm-wrap">
+      <div className="adm-shell">
+        <aside className={`adm-side ${side ? '' : 'mini'}`}>
+          <div className="between" style={{ gap: 8, marginBottom: 18, paddingLeft: 4, flexDirection: side ? 'row' : 'column' }}>
+            <div className="row" style={{ gap: 10 }}>
+              <span className="adm-logo">t</span>
+              {side && <div><div className="serif" style={{ fontSize: 30, lineHeight: .8 }}>teca</div><div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', marginTop: 4 }}>PANEL</div></div>}
+            </div>
+            <button type="button" className="adm-round" onClick={toggleSide} aria-label={side ? 'Plegar el menú' : 'Desplegar el menú'}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={side ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg></button>
+          </div>
+          {GROUPS.app.length > 0 && side && <div className="adm-group">La app</div>}
+          {GROUPS.app.map(navBtn)}
+          {GROUPS.work.length > 0 && side && <div className="adm-group" style={{ paddingTop: 18 }}>Tablero de trabajo</div>}
+          {GROUPS.work.length > 0 && !side && <div style={{ height: 1, background: 'rgba(20,18,16,.12)', margin: '10px 8px' }} />}
+          {GROUPS.work.map(navBtn)}
+          <div style={{ flex: 1, minHeight: 24 }} />
+          <div className="row" style={{ gap: 10, padding: '0 4px 12px', justifyContent: side ? 'flex-start' : 'center' }}>
+            <Avatar p={profile} s={34} />
+            {side && <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 13.5 }}>{profile?.name || nombre}</div><button type="button" className="linkbtn" style={{ fontWeight: 300, fontSize: 12.5, padding: 0 }} onClick={() => sb.auth.signOut()}>Salir</button></div>}
+          </div>
+          <a href="/app" className="adm-go">{side ? 'Ir a la app →' : '→'}</a>
+        </aside>
 
+        <main className="adm-main">
+          {tab === 'resumen' ? (
+            <header className="adm-top">
+              <div className="row" style={{ gap: 14 }}>
+                <span className="adm-ini" style={{ width: 52, height: 52, fontSize: 28, background: 'var(--cel)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }}>{ini(nombre)}</span>
+                <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1.05 }}>Hola, {nombre}</h1><div style={{ fontWeight: 300, fontSize: 14, marginTop: 3 }}>{saludoFecha()}</div></div>
+              </div>
+              {can('mensajes') && <button type="button" className="adm-pill" onClick={() => setTab('mensajes')} aria-label={`${nuevos.length} mensajes sin leer`}><Ico k="avisos" s={16} />{nuevos.length}{nuevos.length > 0 && <span style={{ width: 9, height: 9, borderRadius: 99, background: 'var(--lim)', boxShadow: '0 0 0 1.5px var(--ink)' }} />}</button>}
+            </header>
+          ) : (
+            <header className="adm-top"><h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: '-0.04em' }}>{LABEL[tab]}</h1></header>
+          )}
+          <div style={{ marginTop: 22 }}>
       {tab === 'mensajes' ? <MessagesPanel users={users} say={say} /> : tab === 'presupuesto' ? <BudgetPanel say={say} /> : tab === 'docs' ? <DocsPanel say={say} /> : tab === 'impresiones' ? <AdsPanel say={say} /> : tab === 'avisos' ? <PushPanel session={session} say={say} /> : tab === 'metas' ? <MetasPanel users={users} /> : (!users || !items) && tab !== 'links' ? <p className="body muted">Cargando…</p> : tab === 'resumen' ? (<>
-        <div className="admin-grid">
-          <Stat n={users.length} label="Personas" sub={`${users.filter((u) => new Date(u.signed_up) > week).length} se sumaron esta semana`} bg="#E6F04A" />
-          <Stat n={totalItems ?? items.length} label="Títulos cargados" sub={`${(recent || items).filter((i) => new Date(i.created_at) > week).length} esta semana`} bg="#A9C6F2" />
-          <Stat n={users.filter((u) => u.last_seen && new Date(u.last_seen) > week).length} label="Activos" sub="entraron en los últimos 7 días" />
-          <Stat n={users.filter((u) => ['regalo', 'invitacion'].includes(origOf(u))).length} label="Invitados" sub="entraron con un link de regalo o de invitación" bg="#E3EDFB" />
+        <div className="adm-row2">
+          <section className="adm-card cell" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}><span className="adm-tape" style={{ transform: 'rotate(-2deg)' }}>ESTA SEMANA</span><a href="https://www.appteca.com.ar" target="_blank" rel="noreferrer" style={{ fontWeight: 800, fontSize: 13, color: 'var(--ink)' }}>www.appteca.com.ar</a></div>
+            <div>
+              <div style={{ fontWeight: 300, fontSize: 15 }}>Personas en teca</div>
+              <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'baseline', marginTop: 4 }}><span style={{ fontSize: 64, fontWeight: 800, letterSpacing: '-0.05em', lineHeight: .9 }}>{users.length}</span><span className="adm-ink-chip">+{semana} esta semana</span></div>
+            </div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="adm-white-chip"><b>{users.filter((u) => u.last_seen && new Date(u.last_seen) > week).length}</b> activas</span>
+              <span className="adm-white-chip"><b>{users.filter((u) => ['regalo', 'invitacion'].includes(origOf(u))).length}</b> por link o invitación</span>
+              <span className="adm-white-chip"><b>{users.filter((u) => u.has_push).length}</b> con avisos</span>
+            </div>
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap', marginTop: 'auto' }}>
+              <button type="button" className="adm-btn ink" onClick={() => setTab('usuarios')}>Ver usuarios</button>
+              {can('regalos') && <button type="button" className="adm-btn" onClick={() => setTab('links')}>+ Link de regalo</button>}
+              {can('avisos') && <button type="button" className="adm-btn" onClick={() => setTab('avisos')}>Mandar aviso</button>}
+              <span style={{ flex: 1 }} />
+              <button type="button" className="adm-round lim" style={{ width: 46, height: 46 }} onClick={() => setTab('usuarios')} aria-label="Abrir usuarios"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg></button>
+            </div>
+          </section>
+          <section className="adm-card" style={{ background: 'var(--lim)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="between"><span className="adm-ink-chip" style={{ fontSize: 11.5 }}>META AL 22/4</span><button type="button" className="linkbtn" style={{ fontWeight: 800, fontSize: 13, textDecoration: 'underline' }} onClick={() => setTab('metas')}>Metas</button></div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em' }}>PERSONAS REGISTRADAS</div>
+              <div className="row" style={{ gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}><span style={{ fontSize: 44, fontWeight: 800, letterSpacing: '-0.05em', lineHeight: 1 }}>{pct}%</span><span style={{ fontSize: 14 }}><b>{reg}</b> <span style={{ fontWeight: 300 }}>de {meta.meta} · piso {meta.piso}</span></span></div>
+            </div>
+            <div style={{ position: 'relative', height: 12, borderRadius: 99, background: '#fff', boxShadow: 'inset 0 0 0 1.5px var(--ink)', overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', background: 'var(--ink)' }} /><div style={{ position: 'absolute', top: 0, bottom: 0, left: `${(meta.piso / meta.meta) * 100}%`, width: 2, background: 'var(--ink)' }} /></div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <div className="adm-mini"><div className="adm-mini-l">TÍTULOS CARGADOS</div><div className="adm-mini-n">{totalItems ?? items.length}</div></div>
+              <div className="adm-mini" style={{ background: 'var(--cel)' }}><div className="adm-mini-l">ESTA SEMANA</div><div className="adm-mini-n">{(recent || items).filter((i) => new Date(i.created_at) > week).length}</div></div>
+            </div>
+          </section>
         </div>
-        <div className="admin-two" style={{ marginTop: 18 }}><Bars items={recent || items} /><Origins users={users} /></div>
+        <div className="adm-row3">
+          <OriginDonut users={users} />
+          <DayBars items={recent || items} />
+          {can('mensajes') && <Pendientes msgs={nuevos} byId={byId} onOpen={() => setTab('mensajes')} />}
+        </div>
+        <div className="adm-row2" style={{ marginTop: 18 }}>
+          <section className="adm-card">
+            <div className="between" style={{ marginBottom: 6 }}><h2 style={H2}>Últimos en sumarse</h2><button type="button" className="linkbtn" style={{ fontWeight: 800, fontSize: 12.5, textDecoration: 'underline' }} onClick={() => setTab('usuarios')}>Usuarios</button></div>
+            {users.slice(0, 6).map((u) => <div key={u.id} className="row" style={{ gap: 12, padding: '9px 0', borderBottom: '1px solid var(--line)' }}><Avatar p={{ ...u, color: u.color || '#EEE' }} s={32} /><div style={{ flex: 1, minWidth: 0, fontSize: 14 }}><b>{u.name || u.email}</b> <span style={{ fontWeight: 300, fontSize: 13 }}>{u.username ? '@' + u.username : 'sin perfil todavía'}</span></div><span className="adm-tag" style={{ background: ORIG_BG[origOf(u)] === '#141210' ? 'var(--cell)' : ORIG_BG[origOf(u)] }}>{ORIG[origOf(u)]}</span><span style={{ fontWeight: 300, fontSize: 12.5, minWidth: 52, textAlign: 'right' }}>{timeAgo(u.signed_up)}</span></div>)}
+          </section>
+          <section className="adm-card">
+            <div className="between" style={{ marginBottom: 6 }}><h2 style={H2}>Lo último que se cargó</h2><button type="button" className="linkbtn" style={{ fontWeight: 800, fontSize: 12.5, textDecoration: 'underline' }} onClick={() => setTab('actividad')}>Actividad</button></div>
+            {items.slice(0, 6).map((it) => <div key={it.id} className="row" style={{ gap: 12, padding: '7px 0', borderBottom: '1px solid var(--line)' }}><Cover it={it} w={26} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 14 }}>{it.title}</div><div style={{ fontWeight: 300, fontSize: 12.5 }}>{byId[it.user_id]?.name || ''} · {KINDS[it.kind].label}</div></div><span style={{ fontWeight: 300, fontSize: 12.5 }}>{timeAgo(it.created_at)}</span></div>)}
+          </section>
+        </div>
         <PushCards users={users} />
-        <div className="admin-two" style={{ marginTop: 18 }}>
-          <div className="card" style={{ padding: 20 }}>
-            <div style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em', marginBottom: 6 }}>Últimos en sumarse</div>
-            {users.slice(0, 8).map((u) => <div key={u.id} className="row" style={{ padding: '9px 0', borderBottom: '1px solid var(--line)' }}><Avatar p={{ ...u, color: u.color || '#EEE' }} s={30} /><div style={{ flex: 1 }}><b>{u.name || u.email}</b> <span className="muted" style={{ fontSize: 13 }}>{u.username ? '@' + u.username : 'sin perfil todavía'}</span></div><span className="muted" style={{ fontSize: 12.5 }}>{timeAgo(u.signed_up)}</span></div>)}
-          </div>
-          <div className="card" style={{ padding: 20 }}>
-            <div style={{ fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em', marginBottom: 6 }}>Lo último que se cargó</div>
-            {items.slice(0, 8).map((it) => <div key={it.id} className="row" style={{ padding: '7px 0', borderBottom: '1px solid var(--line)' }}><Cover it={it} w={26} /><div style={{ flex: 1, minWidth: 0 }}><b>{it.title}</b><div className="muted" style={{ fontSize: 12.5 }}>{byId[it.user_id]?.name || ''} · {KINDS[it.kind].label}</div></div><span className="muted" style={{ fontSize: 12.5 }}>{timeAgo(it.created_at)}</span></div>)}
-          </div>
-        </div>
       </>) : tab === 'usuarios' ? (<>
         <input className="input" style={{ maxWidth: 360 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, usuario o mail" />
         <div style={{ overflowX: 'auto', marginTop: 16 }}>
@@ -355,6 +521,9 @@ export function AdminApp({ session, profile, say }) {
             </div>) })}
         </div>
       </>) : <GiftsPanel uid={session.user.id} say={say} wide />}
+          </div>
+        </main>
+      </div>
     </div>
   )
 }
