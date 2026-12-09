@@ -343,6 +343,13 @@ export function AdminApp({ session, profile, say }) {
   const [borrar, setBorrar] = useState(null)
   const [side, setSide] = useState(() => { try { return localStorage.getItem('teca.adminSide') !== 'cerrado' } catch { return true } })
   const [nuevos, setNuevos] = useState([])
+  const [mob, setMob] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches)
+  const [mobMenu, setMobMenu] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 760px)')
+    const on = () => { setMob(mq.matches); if (!mq.matches) setMobMenu(false) }
+    mq.addEventListener('change', on); return () => mq.removeEventListener('change', on)
+  }, [])
   const toggleSide = () => setSide((v) => { try { localStorage.setItem('teca.adminSide', v ? 'cerrado' : 'abierto') } catch {} return !v })
   const ALL = PERMS.map(([k]) => k)
   // Qué puede hacer esta cuenta en el panel (si todavía no se corrió el SQL 23, vale lo de antes: administradora = todo)
@@ -394,12 +401,14 @@ export function AdminApp({ session, profile, say }) {
   const T = GROUPS[group]
   const LABEL = Object.fromEntries([...GROUPS.app, ...GROUPS.work])
   const nombre = (profile?.name || '').split(' ')[0] || profile?.username || ''
+  const full = side || mob
+  const irA = (k) => { setTab(k); setMobMenu(false); if (mob) window.scrollTo(0, 0) }
   const navBtn = ([k, l]) => (
-    <button key={k} type="button" onClick={() => setTab(k)} className={`adm-nav ${tab === k ? 'on' : ''}`} title={side ? undefined : l} aria-label={side ? undefined : l}>
+    <button key={k} type="button" onClick={() => irA(k)} className={`adm-nav ${tab === k ? 'on' : ''}`} title={full ? undefined : l} aria-label={full ? undefined : l}>
       <Ico k={k} />
-      {side && <span style={{ flex: 1 }}>{l}</span>}
-      {side && k === 'mensajes' && nuevos.length > 0 && <span className="adm-badge">{nuevos.length}</span>}
-      {!side && k === 'mensajes' && nuevos.length > 0 && <span className="dot" style={{ top: 6, right: 6 }} />}
+      {full && <span style={{ flex: 1 }}>{l}</span>}
+      {full && k === 'mensajes' && nuevos.length > 0 && <span className="adm-badge">{nuevos.length}</span>}
+      {!full && k === 'mensajes' && nuevos.length > 0 && <span className="dot" style={{ top: 6, right: 6 }} />}
     </button>
   )
   const semana = users ? users.filter((u) => new Date(u.signed_up) > week).length : 0
@@ -408,26 +417,40 @@ export function AdminApp({ session, profile, say }) {
   const pct = Math.min(100, Math.round((reg / meta.meta) * 100))
   return (
     <div className="adm-wrap">
+      <div className="adm-mtop">
+        <div className="between" style={{ gap: 10 }}>
+          <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="adm-round" style={{ width: 40, height: 40 }} onClick={() => setMobMenu(true)} aria-label="Abrir el menú"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+            <span className="serif" style={{ fontSize: 30, lineHeight: 1 }}>teca</span>
+            <span style={{ background: 'var(--cell)', borderRadius: 99, fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', padding: '3px 8px' }}>PANEL</span>
+          </div>
+          {can('mensajes') && <button type="button" className="adm-pill" style={{ height: 38, padding: '0 12px' }} onClick={() => irA('mensajes')} aria-label={`${nuevos.length} mensajes sin leer`}><Ico k="avisos" s={15} />{nuevos.length}{nuevos.length > 0 && <span style={{ width: 8, height: 8, borderRadius: 99, background: 'var(--lim)', boxShadow: '0 0 0 1.5px var(--ink)' }} />}</button>}
+        </div>
+        <div className="adm-chips">
+          {[...GROUPS.app, ...GROUPS.work].map(([k, l]) => <button key={k} type="button" ref={tab === k ? (el) => el && el.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined} className={`adm-chip ${tab === k ? 'on' : ''}`} onClick={() => irA(k)}>{l}{k === 'mensajes' && nuevos.length > 0 ? ` · ${nuevos.length}` : ''}</button>)}
+        </div>
+      </div>
+      {mobMenu && <div className="adm-scrim" onClick={() => setMobMenu(false)} />}
       <div className="adm-shell">
-        <aside className={`adm-side ${side ? '' : 'mini'}`}>
-          <div className="between" style={{ gap: 8, marginBottom: 18, paddingLeft: 4, flexDirection: side ? 'row' : 'column' }}>
+        <aside className={`adm-side ${full ? '' : 'mini'} ${mobMenu ? 'open' : ''}`} aria-hidden={mob && !mobMenu ? true : undefined}>
+          <div className="between" style={{ gap: 8, marginBottom: 18, paddingLeft: 4, flexDirection: full ? 'row' : 'column' }}>
             <div className="row" style={{ gap: 10 }}>
               <span className="adm-logo">t</span>
-              {side && <div><div className="serif" style={{ fontSize: 30, lineHeight: .8 }}>teca</div><div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', marginTop: 4 }}>PANEL</div></div>}
+              {full && <div><div className="serif" style={{ fontSize: 30, lineHeight: .8 }}>teca</div><div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', marginTop: 4 }}>PANEL</div></div>}
             </div>
-            <button type="button" className="adm-round" onClick={toggleSide} aria-label={side ? 'Plegar el menú' : 'Desplegar el menú'}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={side ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg></button>
+            <button type="button" className="adm-round" onClick={mob ? () => setMobMenu(false) : toggleSide} aria-label={mob ? 'Cerrar el menú' : side ? 'Plegar el menú' : 'Desplegar el menú'}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d={mob ? 'M6 6l12 12M18 6 6 18' : side ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg></button>
           </div>
-          {GROUPS.app.length > 0 && side && <div className="adm-group">La app</div>}
+          {GROUPS.app.length > 0 && full && <div className="adm-group">La app</div>}
           {GROUPS.app.map(navBtn)}
-          {GROUPS.work.length > 0 && side && <div className="adm-group" style={{ paddingTop: 18 }}>Tablero de trabajo</div>}
-          {GROUPS.work.length > 0 && !side && <div style={{ height: 1, background: 'rgba(20,18,16,.12)', margin: '10px 8px' }} />}
+          {GROUPS.work.length > 0 && full && <div className="adm-group" style={{ paddingTop: 18 }}>Tablero de trabajo</div>}
+          {GROUPS.work.length > 0 && !full && <div style={{ height: 1, background: 'rgba(20,18,16,.12)', margin: '10px 8px' }} />}
           {GROUPS.work.map(navBtn)}
           <div style={{ flex: 1, minHeight: 24 }} />
-          <div className="row" style={{ gap: 10, padding: '0 4px 12px', justifyContent: side ? 'flex-start' : 'center' }}>
+          <div className="row" style={{ gap: 10, padding: '0 4px 12px', justifyContent: full ? 'flex-start' : 'center' }}>
             <Avatar p={profile} s={34} />
-            {side && <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 13.5 }}>{profile?.name || nombre}</div><button type="button" className="linkbtn" style={{ fontWeight: 300, fontSize: 12.5, padding: 0 }} onClick={() => sb.auth.signOut()}>Salir</button></div>}
+            {full && <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 13.5 }}>{profile?.name || nombre}</div><button type="button" className="linkbtn" style={{ fontWeight: 300, fontSize: 12.5, padding: 0 }} onClick={() => sb.auth.signOut()}>Salir</button></div>}
           </div>
-          <a href="/app" className="adm-go">{side ? 'Ir a la app →' : '→'}</a>
+          <a href="/app" className="adm-go">{full ? 'Ir a la app →' : '→'}</a>
         </aside>
 
         <main className="adm-main">
@@ -522,6 +545,13 @@ export function AdminApp({ session, profile, say }) {
           </div>
         </main>
       </div>
+      <nav className="adm-mbar" aria-label="Secciones principales">
+        {['resumen', 'usuarios', 'actividad', 'mensajes', 'avisos'].map((k) => [k, LABEL[k]]).filter(([, l]) => l).map(([k, l]) => (
+          <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => irA(k)} aria-label={l} aria-current={tab === k ? 'page' : undefined}>
+            <Ico k={k} s={19} />{k === 'mensajes' && nuevos.length > 0 && <span className="dot" style={{ top: 8, right: 8 }} />}
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }
