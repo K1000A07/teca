@@ -70,7 +70,7 @@ export function Avatar({ p, s = 40, dot, plain, id }) {
   const marco = !plain && s >= ESTANTE_MIN && p.marco && MARCOS[p.marco]
   if (marco) {
     // el marco se sale un cuarto de la foto para cada lado: se le deja lugar para que no pise el nombre ni lo de al lado
-    const m = s >= 70 ? `${Math.round(s * .12)}px ${Math.round(s * .2)}px` : `${Math.round(s * .24)}px`
+    const m = s >= 70 ? `${Math.round(s * .12)}px ${Math.round(s * .2)}px` : `${Math.round(s * .24)}px 0`  // en fotos chicas solo arriba y abajo, así queda alineada con las demás
     return (
       <div style={{ position: 'relative', flex: 'none', width: s, height: s, margin: m }}>
         {foto}

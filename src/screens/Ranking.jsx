@@ -46,7 +46,7 @@ export function Ranking({ ctx }) {
         <div style={{ marginTop: 10 }}>
           {rest.map((r, i) => (
             <button key={r.id} onClick={() => open(r)} className="listrow" style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', textAlign: 'left', background: r.id === ctx.uid ? 'var(--cell)' : '#fff' }}>
-              <span style={{ width: 24, fontWeight: 800, fontSize: 18 }}>{i + 4}</span><Avatar p={r} s={36} />
+              <span style={{ width: 24, fontWeight: 800, fontSize: 18 }}>{i + 4}</span>{/* todas las fotos en el mismo lugar, tengan marco, estante o nada */}<span style={{ width: 54, height: 54, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Avatar p={r} s={36} /></span>
               <div style={{ flex: 1, fontWeight: 800, fontSize: 15 }}>{name(r)}<div className="light" style={{ marginTop: 3, letterSpacing: '.1em' }}>{r.books} libros · {r.movies} pelis · {r.shows} series</div></div>
               <span style={{ fontWeight: 800, fontSize: 24, letterSpacing: '-0.04em' }}>{r.total}</span>
             </button>
