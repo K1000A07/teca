@@ -266,7 +266,7 @@ function OriginDonut({ users }) {
     <section className="adm-card">
       <div className="between"><h2 style={H2}>De dónde vienen</h2><span className="adm-tape">{users.length}</span></div>
       <div className="row" style={{ gap: 16, marginTop: 14, alignItems: 'center' }}>
-        <svg width="118" height="118" viewBox="0 0 42 42" role="img" aria-label={rows.map(([o, n]) => `${ORIG[o] || o}: ${n}`).join(', ')} style={{ flex: 'none' }}>
+        <svg width="100" height="100" viewBox="0 0 42 42" role="img" aria-label={rows.map(([o, n]) => `${ORIG[o] || o}: ${n}`).join(', ')} style={{ flex: 'none' }}>
           <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--cell)" strokeWidth="6" />
           {rows.map(([o, n]) => { const p = (n / tot) * 100; const el = <circle key={o} cx="21" cy="21" r="15.9" fill="none" stroke={ORIG_BG[o] || 'var(--cel)'} strokeWidth="6" strokeDasharray={`${p} ${100 - p}`} strokeDashoffset={25 - acc} />; acc += p; return el })}
         </svg>
@@ -460,8 +460,6 @@ export function AdminApp({ session, profile, say }) {
               <button type="button" className="adm-btn ink" onClick={() => setTab('usuarios')}>Ver usuarios</button>
               {can('regalos') && <button type="button" className="adm-btn" onClick={() => setTab('links')}>+ Link de regalo</button>}
               {can('avisos') && <button type="button" className="adm-btn" onClick={() => setTab('avisos')}>Mandar aviso</button>}
-              <span style={{ flex: 1 }} />
-              <button type="button" className="adm-round lim" style={{ width: 46, height: 46 }} onClick={() => setTab('usuarios')} aria-label="Abrir usuarios"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg></button>
             </div>
           </section>
           <section className="adm-card" style={{ background: 'var(--lim)', display: 'flex', flexDirection: 'column', gap: 16 }}>
