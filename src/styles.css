@@ -230,3 +230,16 @@ html:has(.adm-wrap) { scrollbar-gutter: stable; }
   .adm-mbar button.on { background: var(--lim); color: var(--ink); }
 }
 @media (max-width: 760px) { .adm-main .adm-tag { display: none; } }
+@media (max-width: 760px) {
+  .adm-split { grid-template-columns: minmax(0, 1fr) !important; gap: 28px !important; }
+  .met-head { display: none !important; }
+  .met-row { flex-wrap: wrap; row-gap: 8px !important; align-items: baseline !important; }
+  .met-name { flex-basis: 100% !important; }
+  .met-piso, .met-meta { width: auto !important; text-align: left !important; font-size: 13px; }
+  .met-piso::before { content: 'Piso '; color: var(--gris); }
+  .met-meta::before { content: 'Meta '; color: var(--gris); }
+  .met-vamos { width: auto !important; margin-left: auto; }
+  .met-estado { width: 100% !important; display: flex; align-items: center; gap: 8px; }
+  .met-estado > span:last-child { margin-top: 0 !important; }
+}
+@media (max-width: 760px) { .adm-main table:not(.admin-table) { display: block; overflow-x: auto; max-width: 100%; } }

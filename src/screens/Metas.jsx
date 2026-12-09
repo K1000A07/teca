@@ -74,7 +74,7 @@ export function MetasPanel({ users }) {
       </p>
 
       <div style={{ marginTop: 22, borderTop: '1.5px solid var(--ink)' }}>
-        <div className="row" style={{ gap: 12, padding: '10px 0', borderBottom: '1px solid var(--line)', fontWeight: 800, fontSize: 12.5, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+        <div className="row met-head" style={{ gap: 12, padding: '10px 0', borderBottom: '1px solid var(--line)', fontWeight: 800, fontSize: 12.5, textTransform: 'uppercase', letterSpacing: '.04em' }}>
           <span style={{ flex: 1 }}>Métrica</span>
           <span style={{ width: 70, textAlign: 'right' }}>Piso</span>
           <span style={{ width: 70, textAlign: 'right' }}>Meta</span>
@@ -86,16 +86,16 @@ export function MetasPanel({ users }) {
           const e = estado(v, m)
           const shown = m.unidad === 'n' ? (v ?? 0) : v === null || v === undefined || m.pendiente ? '—' : `${v}%`
           return (
-            <div key={m.k} className="row" style={{ gap: 12, padding: '14px 0', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
-              <span style={{ flex: 1, minWidth: 0 }}>
+            <div key={m.k} className="row met-row" style={{ gap: 12, padding: '14px 0', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
+              <span className="met-name" style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 800, fontSize: 15.5, letterSpacing: '-0.02em' }}>
                   {m.label}{m.aprox ? <span className="muted" style={{ fontWeight: 300, fontSize: 12 }}> · aprox.</span> : null}
                 </span>
               </span>
-              <span style={{ width: 70, textAlign: 'right', fontWeight: 300 }}>{m.unidad === 'n' ? m.piso : `${m.piso}%`}</span>
-              <span style={{ width: 70, textAlign: 'right', fontWeight: 300 }}>{m.unidad === 'n' ? m.meta : `${m.meta}%`}</span>
-              <span style={{ width: 90, textAlign: 'right', fontWeight: 800, fontSize: 18, letterSpacing: '-0.03em' }}>{shown}</span>
-              <span style={{ width: 150 }}>
+              <span className="met-piso" style={{ width: 70, textAlign: 'right', fontWeight: 300 }}>{m.unidad === 'n' ? m.piso : `${m.piso}%`}</span>
+              <span className="met-meta" style={{ width: 70, textAlign: 'right', fontWeight: 300 }}>{m.unidad === 'n' ? m.meta : `${m.meta}%`}</span>
+              <span className="met-vamos" style={{ width: 90, textAlign: 'right', fontWeight: 800, fontSize: 18, letterSpacing: '-0.03em' }}>{shown}</span>
+              <span className="met-estado" style={{ width: 150 }}>
                 <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 99, background: e.color, boxShadow: 'inset 0 0 0 1.5px var(--ink)', fontWeight: 800, fontSize: 12.5 }}>{e.txt}</span>
                 <span className="muted" style={{ display: 'block', fontSize: 11.5, marginTop: 4, lineHeight: 1.3 }}>{e.sub}</span>
               </span>

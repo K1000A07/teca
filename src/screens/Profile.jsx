@@ -356,7 +356,7 @@ export function GiftsPanel({ uid, say, wide }) {
   }
   async function del(c) { if (!confirm('¿Borrar este link? Ya no se va a poder usar.')) return; await sb.from('invites').delete().eq('code', c); load() }
   return (
-    <div style={wide ? { display: 'grid', gridTemplateColumns: 'minmax(0, 380px) minmax(0, 1fr)', gap: 40, alignItems: 'start' } : undefined}>
+    <div className={wide ? 'adm-split' : undefined} style={wide ? { display: 'grid', gridTemplateColumns: 'minmax(0, 380px) minmax(0, 1fr)', gap: 40, alignItems: 'start' } : undefined}>
       <form className={wide ? '' : 'pad'} onSubmit={create}>
         <p className="body" style={{ fontSize: 14 }}>Quien entre por el link y cree su cuenta recibe los tecoins al armar su perfil. Solo vale para cuentas nuevas, una vez por persona.</p>
         <label className="field"><span className="light">Para quién · solo lo ves vos</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Juli" /></label>

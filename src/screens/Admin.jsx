@@ -585,7 +585,7 @@ function PushNow({ session, say }) {
     setLast(j); setTitle(''); setBody('')
   }
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 440px) minmax(0, 1fr)', gap: 40, alignItems: 'start' }}>
+    <div className="adm-split" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 440px) minmax(0, 1fr)', gap: 40, alignItems: 'start' }}>
       <form onSubmit={send}>
         <Stat n={count ?? '…'} label="Personas con avisos activados" sub="Les llega al celu, aunque tengan la app cerrada" bg="#E6F04A" />
         <label className="field"><span className="light">Título · hasta 80 caracteres</span><input className="input" maxLength={80} required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="¡Llegó el ranking del año! 🏆" /></label>
