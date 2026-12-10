@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import html from '../landing/comercios.html?raw'
 import formatos from '../landing/formatos.html?raw'
 
@@ -82,5 +82,11 @@ export default function Comercios({ pagina = 'comercios' }) {
     if (location.hash === '#contacto') setTimeout(() => (celu() ? abrir() : irA('contacto')), 300)
     return () => { document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); form.removeEventListener('submit', onSubmit); document.body.style.overflow = '' }
   }, [pagina])
-  return <div dangerouslySetInnerHTML={{ __html: pagina === 'formatos' ? formatos : html }} />
+  // Igual que la landing (W en Landing.jsx): caja de 1900 px en compu y 490 px en celu, escalada al ancho de la pantalla.
+  // Se usa zoom (no transform) para que el pop-up del formulario siga fijo en la pantalla.
+  const [vw, setVw] = useState(window.innerWidth)
+  useEffect(() => { const f = () => setVw(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  const ancho = vw < 760 ? 490 : 1900
+  const zoom = vw < 760 ? vw / 490 : Math.min(vw / 1900, 1)
+  return <div style={{ width: ancho, zoom, margin: '0 auto', background: '#fff' }} dangerouslySetInnerHTML={{ __html: pagina === 'formatos' ? formatos : html }} />
 }
