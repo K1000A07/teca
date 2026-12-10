@@ -8,6 +8,7 @@ import { BudgetPanel, DocsPanel } from './Work.jsx'
 import { AdsPanel } from './Ads.jsx'
 import { MetasPanel, METAS } from './Metas.jsx'
 import { MessagesPanel } from './Messages.jsx'
+import { ComerciosPanel } from './Solicitudes.jsx'
 import { AutoPanel } from './AutoPush.jsx'
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit' }) : '—')
@@ -21,6 +22,7 @@ export const PERMS = [
   ['presupuesto', 'Presupuesto', 'Inversión estimada y gastos'],
   ['docs', 'Documentos', 'Marca, trámites y papeles'],
   ['mensajes', 'Mensajes', 'Lo que escriben las personas desde Escribinos'],
+  ['comercios', 'Comercios', 'Solicitudes de comercios que se anotan desde /comercios, con sus datos de contacto'],
 ]
 
 function Switch({ on, onChange, label, sub }) {
@@ -245,6 +247,7 @@ const ICO = {
   actividad: <path d="M5 4h3v16H5zM10 4h3v16h-3zM15.5 5l3-.8 3.7 15.5-3 .8z" />,
   impresiones: <><path d="M3 10v4h3l7 5V5L6 10z" /><path d="M17 9a4 4 0 0 1 0 6" /></>,
   mensajes: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m3 7 9 6 9-6" /></>,
+  comercios: <><path d="M4 9l1.5-5h13L20 9" /><path d="M4 9h16v1.5a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z" /><path d="M5 13v7h14v-7M10 20v-4h4v4" /></>,
   avisos: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></>,
   links: <><rect x="3" y="9" width="18" height="12" rx="2" /><path d="M12 9v12M3 13h18M12 9C10 4 6 5 7 8M12 9c2-5 6-4 5-1" /></>,
   presupuesto: <><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M16 12.5h2M3 10h18" /></>,
@@ -389,9 +392,9 @@ export function AdminApp({ session, profile, say }) {
   const filteredUsers = (users || []).filter((u) => !q || [u.name, u.username, u.email].some((x) => (x || '').toLowerCase().includes(q.toLowerCase())))
   const feed = (items || []).filter((i) => kind === 'all' || i.kind === kind)
   // Dos mundos: la app (lo que pasa adentro de teca) y el tablero de trabajo (lo que hacés vos)
-  const NEED = { resumen: 'usuarios', metas: 'usuarios', usuarios: 'usuarios', actividad: 'usuarios', impresiones: 'impresiones', avisos: 'avisos', links: 'regalos', presupuesto: 'presupuesto', docs: 'docs', mensajes: 'mensajes' }
+  const NEED = { resumen: 'usuarios', metas: 'usuarios', usuarios: 'usuarios', actividad: 'usuarios', impresiones: 'impresiones', avisos: 'avisos', links: 'regalos', presupuesto: 'presupuesto', docs: 'docs', mensajes: 'mensajes', comercios: 'comercios' }
   const GROUPS = {
-    app: [['resumen', 'Resumen'], ['metas', 'Metas'], ['usuarios', 'Usuarios'], ['actividad', 'Actividad'], ['impresiones', 'Publicidad'], ['mensajes', 'Mensajes'], ['avisos', 'Notificaciones'], ['links', 'Links de regalo']].filter(([k]) => can(NEED[k])),
+    app: [['resumen', 'Resumen'], ['metas', 'Metas'], ['usuarios', 'Usuarios'], ['actividad', 'Actividad'], ['impresiones', 'Publicidad'], ['comercios', 'Comercios'], ['mensajes', 'Mensajes'], ['avisos', 'Notificaciones'], ['links', 'Links de regalo']].filter(([k]) => can(NEED[k])),
     work: [['presupuesto', 'Presupuesto'], ['docs', 'Documentos']].filter(([k]) => can(NEED[k])),
   }
   const firstTab = GROUPS.app[0]?.[0] || GROUPS.work[0]?.[0]
@@ -466,7 +469,7 @@ export function AdminApp({ session, profile, say }) {
             <header className="adm-top"><h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: '-0.04em' }}>{LABEL[tab]}</h1></header>
           )}
           <div style={{ marginTop: 22 }}>
-      {tab === 'mensajes' ? <MessagesPanel users={users} say={say} /> : tab === 'presupuesto' ? <BudgetPanel say={say} /> : tab === 'docs' ? <DocsPanel say={say} /> : tab === 'impresiones' ? <AdsPanel say={say} /> : tab === 'avisos' ? <PushPanel session={session} say={say} /> : tab === 'metas' ? <MetasPanel users={users} /> : (!users || !items) && tab !== 'links' ? <p className="body muted">Cargando…</p> : tab === 'resumen' ? (<>
+      {tab === 'mensajes' ? <MessagesPanel users={users} say={say} /> : tab === 'comercios' ? <ComerciosPanel say={say} /> : tab === 'presupuesto' ? <BudgetPanel say={say} /> : tab === 'docs' ? <DocsPanel say={say} /> : tab === 'impresiones' ? <AdsPanel say={say} /> : tab === 'avisos' ? <PushPanel session={session} say={say} /> : tab === 'metas' ? <MetasPanel users={users} /> : (!users || !items) && tab !== 'links' ? <p className="body muted">Cargando…</p> : tab === 'resumen' ? (<>
         <div className="adm-row2">
           <section className="adm-card cell" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}><span className="adm-tape" style={{ transform: 'rotate(-2deg)' }}>ESTA SEMANA</span><a href="https://www.appteca.com.ar" target="_blank" rel="noreferrer" style={{ fontWeight: 800, fontSize: 13, color: 'var(--ink)' }}>www.appteca.com.ar</a></div>

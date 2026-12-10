@@ -1,0 +1,228 @@
+<style>
+.cm{font-family:'Bricolage Grotesque',sans-serif;font-weight:300;color:#141210;background:#fff;-webkit-user-select:text;user-select:text}
+.cm *{box-sizing:border-box}
+.cm [hidden]{display:none !important}
+.cm a{color:#141210}
+.cm b,.cm h1,.cm h2,.cm h3,.cm strong{font-weight:800}
+.cm .s{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-0.01em}
+.cm .wrap{max-width:1200px;margin:0 auto;padding-left:40px;padding-right:40px}
+.cm .cm-btn{display:inline-block;font-weight:800;font-size:18px;text-decoration:none;background:#E6F04A;padding:18px 30px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210,0 4px 0 #141210;border:0;cursor:pointer;color:#141210;font-family:inherit}
+.cm .btn2{display:inline-block;font-weight:800;font-size:18px;text-decoration:none;padding:18px 26px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210}
+.cm .pill{display:inline-block;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;background:#E6F04A;padding:8px 14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210}
+.cm .tag{font-weight:800;font-size:14px;padding:7px 14px;border-radius:99px;white-space:nowrap}
+.cm .h2{font-weight:800;font-size:68px;line-height:.95;letter-spacing:-0.04em;margin:0 0 16px}
+.cm .sec{padding-top:110px}
+.cm .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px}
+.cm .mini{background:#fff;border-radius:18px;box-shadow:inset 0 0 0 1.5px #141210;padding:16px;width:170px;font-size:12px}
+.cm .stepbox{background:#F3F4F6;border-radius:24px;height:200px;display:flex;align-items:center;justify-content:center}
+.cm details{border-top:1.5px solid #141210;padding:20px 0}
+.cm details summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:800;font-size:20px}
+.cm details summary::-webkit-details-marker{display:none}
+.cm details summary::after{content:'+';flex:none;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #141210;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1}
+.cm details[open] summary::after{content:'–'}
+.cm details p{font-size:17px;line-height:1.45;margin:10px 0 0}
+.cm label.f{display:flex;flex-direction:column;gap:6px;font-weight:800;font-size:14px}
+.cm label.f input,.cm label.f textarea{font:inherit;font-weight:300;font-size:16px;padding:14px 16px;border:0;border-radius:14px;box-shadow:inset 0 0 0 1.5px #141210;background:#fff;color:#141210;outline:0}
+.cm label.f input:focus,.cm label.f textarea:focus{box-shadow:inset 0 0 0 2.5px #141210}
+.cm .rubros{display:flex;flex-wrap:wrap;gap:8px}
+.cm .rubros label{font-size:14px;font-weight:800;padding:9px 14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210;cursor:pointer}
+.cm .rubros input{position:absolute;opacity:0;pointer-events:none}
+.cm .rubros label:has(input:checked){background:#E6F04A}
+.cm .form{background:#fff;border-radius:26px;box-shadow:inset 0 0 0 1.5px #141210;padding:34px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cm .full{grid-column:1/-1}
+.cm .err{color:#B3261E;font-size:14px;font-weight:800;min-height:0}
+.cm .trampa{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.cm .x{display:none}
+.cm .listo{background:#141210;color:#fff;border-radius:26px;padding:40px 30px;text-align:center}
+@media (max-width:759px){
+ .cm .wrap{padding-left:22px;padding-right:22px}
+ .cm header nav .solo-compu{display:none}
+ .cm header nav a.btn-top{font-size:14px;padding:11px 14px}
+ .cm h1{font-size:50px !important}
+ .cm .hero-txt p{font-size:17px !important}
+ .cm .h2{font-size:40px}
+ .cm .sec{padding-top:56px}
+ .cm .cm-btn{font-size:17px;padding:17px;display:block;width:100%;text-align:center}
+ .cm .hero-ctas{flex-direction:column}
+ .cm .hero-ctas .btn2{display:none}
+ .cm .phone{transform:scale(.82);transform-origin:center top;margin-bottom:-90px}
+ .cm .card{padding:24px !important}
+ .cm .card h3{font-size:28px !important}
+ .cm .fund{padding:26px 22px !important}
+ .cm .fund h2{font-size:34px !important}
+ .cm .medimos{padding:48px 0 !important}
+ .cm .medimos h2{font-size:36px !important}
+ .cm .contacto{padding:28px 22px !important}
+ .cm .contacto h2{font-size:40px !important}
+ .cm details summary{font-size:17px}
+ .cm details p{font-size:15px}
+ .cm .formwrap{display:none}
+ .cm .formwrap.open{display:block;position:fixed;inset:0;z-index:80;background:rgba(20,18,16,.55);overflow-y:auto;padding-top:44px}
+ .cm .formwrap.open .form{border-radius:28px 28px 0 0;box-shadow:none;min-height:100%;grid-template-columns:1fr;padding:20px 20px 40px}
+ .cm .formwrap.open .x{display:flex}
+ .cm .solo-celu-btn{display:block !important}
+ .cm .listo{border-radius:28px 28px 0 0;min-height:100%}
+}
+</style>
+<div class="cm">
+
+<header class="wrap" style="padding-top:28px;padding-bottom:28px;display:flex;align-items:center;justify-content:space-between;gap:20px">
+<a href="/" class="s" style="font-size:44px;text-decoration:none;line-height:1">teca</a>
+<nav style="display:flex;align-items:center;gap:26px;font-size:16px">
+<a href="#formas" class="solo-compu" style="text-decoration:none">Cómo funciona</a>
+<a href="/comercios/formatos" class="solo-compu" style="text-decoration:none">Formatos</a>
+<a href="#preguntas" class="solo-compu" style="text-decoration:none">Preguntas</a>
+<a href="#contacto" data-form class="btn-top" style="text-decoration:none;font-weight:800;padding:12px 22px;border-radius:99px;background:#E6F04A;box-shadow:inset 0 0 0 1.5px #141210">Sumar mi comercio</a>
+</nav>
+</header>
+
+<section class="wrap" style="padding-top:40px;padding-bottom:90px;display:flex;gap:56px;align-items:center;flex-wrap:wrap">
+<div class="hero-txt" style="flex:1 1 520px;min-width:0">
+<span class="pill">Sumarte es 100% sin cargo</span>
+<h1 style="font-weight:800;font-size:92px;line-height:.9;letter-spacing:-0.045em;margin:26px 0 24px">Tu comercio, en el estante de <span class="s" style="font-size:1.08em;letter-spacing:-0.02em">teca.</span></h1>
+<p style="font-size:21px;line-height:1.45;margin:0 0 34px;max-width:560px">Lectores y cinéfilos de 18 a 40 años juntan tecoins mientras registran lo que leen y miran. Vos ponés un beneficio y ellos van a tu local a canjearlo.</p>
+<div class="hero-ctas" style="display:flex;gap:14px;flex-wrap:wrap">
+<a href="#contacto" data-form class="cm-btn">Sumar mi comercio →</a>
+<a href="#como" class="btn2">Cómo funciona</a>
+</div>
+</div>
+<div class="phone" style="flex:0 1 380px;display:flex;justify-content:center;position:relative;min-height:540px;margin:0 auto">
+<div style="width:280px;height:540px;border-radius:40px;background:#fff;box-shadow:inset 0 0 0 2px #141210;padding:26px 18px;display:flex;flex-direction:column;gap:12px">
+<div style="font-weight:800;font-size:22px;letter-spacing:-0.03em">Beneficios</div>
+<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="width:18px;height:18px;border-radius:50%;background:#E6F04A;box-shadow:inset 0 0 0 1.5px #141210"></span><b>320</b> tecoins</div>
+<div style="background:#E3EDFB;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px">
+<span style="align-self:flex-start;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;background:#E6F04A;padding:3px 8px;border-radius:99px;box-shadow:inset 0 0 0 1px #141210">Solo martes</span>
+<b style="font-size:17px;letter-spacing:-0.02em">2×1 en café con medialunas</b>
+<span style="font-size:12px;color:#4F4C47">Café Mirlo · Palermo · a 900 m</span>
+<span style="align-self:flex-start;margin-top:6px;font-weight:800;font-size:13px;background:#141210;color:#fff;padding:8px 14px;border-radius:99px">Canjear por 120</span>
+</div>
+<div style="background:#E3EDFB;border-radius:16px;padding:14px"><b style="font-size:15px">15% off en libros</b><div style="font-size:12px;color:#4F4C47;margin-top:4px">Librería Brisa · Villa Crespo</div></div>
+<div style="background:#F3F4F6;border-radius:16px;padding:14px"><b style="font-size:15px">2×1 en entradas</b><div style="font-size:12px;color:#4F4C47;margin-top:4px">Cine Lumen · Almagro</div></div>
+<div style="font-size:10px;color:#6B6862;margin-top:auto;text-align:center">Los comercios del ejemplo son ficticios.</div>
+</div>
+<div style="position:absolute;right:-10px;bottom:70px;width:190px;background:#fff;border-radius:18px;box-shadow:inset 0 0 0 1.5px #141210,0 6px 0 #141210;padding:16px;transform:rotate(4deg);text-align:center">
+<div style="font-size:11px;color:#4F4C47">Mostrá este código</div>
+<div style="font-weight:800;font-size:34px;letter-spacing:.06em;margin:4px 0">482 913</div>
+<div style="height:6px;border-radius:9px;background:#E3EDFB;overflow:hidden"><div style="width:62%;height:100%;background:#141210"></div></div>
+<div style="font-size:11px;color:#4F4C47;margin-top:6px">Vence en 6:12 · @lectora</div>
+</div>
+</div>
+</section>
+
+<div style="border-top:1.5px solid #141210;border-bottom:1.5px solid #141210;padding:18px 22px;display:flex;justify-content:center;gap:10px 30px;flex-wrap:wrap;font-weight:800;font-size:18px">
+<span>librerías</span><span>cafés</span><span>cines</span><span>editoriales</span><span>teatros</span><span>tiendas online</span><span>disquerías</span>
+</div>
+
+<section id="formas" class="wrap sec">
+<h2 class="h2" style="max-width:760px">Dos formas de estar en <span class="s">teca.</span></h2>
+<p style="font-size:20px;line-height:1.45;margin:0 0 44px;max-width:720px">Con el beneficio, la gente va a tu local. Con la publicidad, te ve aunque no canjee nada. Podés usar una, la otra o las dos.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+<div class="card" style="background:#E3EDFB;border-radius:28px;padding:40px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase">01 · La puerta de entrada</span><span class="tag" style="background:#E6F04A;box-shadow:inset 0 0 0 1.5px #141210">Sin cargo</span></div>
+<h3 style="font-size:38px;line-height:1;letter-spacing:-0.03em;margin:6px 0 0">Beneficio por tecoins</h3>
+<p style="font-size:18px;line-height:1.45;margin:0">Ponés un descuento o una promo, la gente lo canjea con los tecoins que juntó y va a tu local a usarlo. teca no te cobra nada: el costo es solo tu descuento.</p>
+</div>
+<div class="card" style="background:#141210;color:#fff;border-radius:28px;padding:40px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase">02 · Para llegar a más gente</span><span class="tag" style="box-shadow:inset 0 0 0 1.5px #fff">Con costo</span></div>
+<h3 style="font-size:38px;line-height:1;letter-spacing:-0.03em;margin:6px 0 0">Publicidad y eventos</h3>
+<p style="font-size:18px;line-height:1.45;margin:0">Tu marca aparece dentro de la app: banners en momentos clave, tu evento en Conecta para quienes viven cerca y tu tienda en la ficha de cada título.</p>
+<p style="font-size:16px;margin:0;color:#E6F04A;font-weight:800">Comercios fundadores: los primeros 3 meses, sin cargo.</p>
+<a href="/comercios/formatos" style="color:#E6F04A;font-weight:800;font-size:17px;margin-top:auto">Ver los formatos →</a>
+</div>
+</div>
+</section>
+
+<section id="como" class="wrap sec">
+<h2 class="h2" style="margin-bottom:44px">Así se canjea.</h2>
+<div class="grid">
+<div style="display:flex;flex-direction:column;gap:14px"><div class="stepbox"><div class="mini" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">2×1 en café</b><span style="color:#4F4C47">Café Mirlo · Solo martes</span><span style="text-align:center;font-weight:800;background:#E6F04A;border-radius:99px;padding:6px;box-shadow:inset 0 0 0 1px #141210">Canjear</span></div></div><b style="font-size:22px;letter-spacing:-0.02em">1. Canjea en teca</b><span style="font-size:17px;line-height:1.45">La persona cambia sus tecoins por tu beneficio.</span></div>
+<div style="display:flex;flex-direction:column;gap:14px"><div class="stepbox"><div class="mini" style="text-align:center"><span style="color:#4F4C47">Mostrá este código</span><div style="font-weight:800;font-size:28px;letter-spacing:.06em;margin:4px 0">482 913</div><span style="color:#4F4C47">Vence en 6:12</span></div></div><b style="font-size:22px;letter-spacing:-0.02em">2. Muestra un código</b><span style="font-size:17px;line-height:1.45">En tu local, un código que vence en minutos. Online, un código único de un solo uso.</span></div>
+<div style="display:flex;flex-direction:column;gap:14px"><div class="stepbox"><div class="mini" style="text-align:center;display:flex;flex-direction:column;gap:6px"><span style="color:#4F4C47">teca · comercios</span><span style="background:#E6F04A;border-radius:12px;padding:10px;font-weight:800;font-size:15px">Válido</span><span style="color:#4F4C47">Marcado como usado</span></div></div><b style="font-size:22px;letter-spacing:-0.02em">3. Lo validás desde tu celu</b><span style="font-size:17px;line-height:1.45">Sin instalar nada. Te mostramos cómo en 5 minutos.</span></div>
+</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:44px;padding-top:30px;border-top:1.5px solid #141210">
+<div><b style="font-size:18px">Cupo por mes</b><p style="font-size:16px;line-height:1.45;margin:6px 0 0">Elegís cuántos canjes hay. Al llegar al límite, se pausa solo.</p></div>
+<div><b style="font-size:18px">Días y horarios</b><p style="font-size:16px;line-height:1.45;margin:6px 0 0">Ideal para llenar los días flojos.</p></div>
+<div><b style="font-size:18px">Uno por persona</b><p style="font-size:16px;line-height:1.45;margin:6px 0 0">Cada código sirve una sola vez.</p></div>
+<div><b style="font-size:18px">Más de un beneficio</b><p style="font-size:16px;line-height:1.45;margin:6px 0 0">Uno para los días flojos, otro para tu tienda online.</p></div>
+</div>
+</section>
+
+<section class="wrap sec">
+<div class="fund" style="background:#E6F04A;border-radius:32px;box-shadow:inset 0 0 0 1.5px #141210;padding:56px;display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start">
+<div style="flex:1 1 360px;min-width:0"><span style="font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase">Comercios fundadores · cupo limitado</span><h2 style="font-size:60px;line-height:.95;letter-spacing:-0.04em;margin:16px 0 18px">Los primeros tienen lugar fijo.</h2><p style="font-size:18px;line-height:1.45;margin:0">teca no sería lo mismo sin los comercios que confían desde el principio. Los que se suman ahora reciben esto además de su beneficio.</p></div>
+<div style="flex:1 1 340px;display:flex;flex-direction:column;gap:12px">
+<div style="background:#fff;border-radius:18px;padding:20px 22px;box-shadow:inset 0 0 0 1.5px #141210"><b style="font-size:19px">3 meses de publicidad sin cargo</b><div style="font-size:16px;margin-top:4px">Un espacio distinto por mes, para probar cuál te rinde más.</div></div>
+<div style="background:#fff;border-radius:18px;padding:20px 22px;box-shadow:inset 0 0 0 1.5px #141210"><b style="font-size:19px">10% off para siempre en publicidad</b><div style="font-size:16px;margin-top:4px">Se suma a los descuentos de los packs.</div></div>
+<div style="background:#fff;border-radius:18px;padding:20px 22px;box-shadow:inset 0 0 0 1.5px #141210"><b style="font-size:19px">Prioridad para eventos con teca</b><div style="font-size:16px;margin-top:4px">Presentaciones, charlas y clubes de lectura en tu espacio.</div></div>
+</div>
+</div>
+</section>
+
+<section class="medimos" style="margin-top:110px;background:#141210;color:#fff;padding:90px 0">
+<div class="wrap">
+<h2 style="font-size:60px;line-height:.95;letter-spacing:-0.04em;margin:0 0 12px">Lo que medimos.</h2>
+<p style="font-size:18px;line-height:1.45;margin:0 0 44px;color:#D9D7D2">Cada mes te mandamos un reporte con los resultados. Siempre datos agregados, sin información personal.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:30px">
+<div><span style="color:#E6F04A;font-weight:800">01</span><b style="display:block;font-size:22px;margin:8px 0 6px">Alcance</b><span style="font-size:16px;color:#D9D7D2">Cuántas personas vieron tu beneficio.</span></div>
+<div><span style="color:#E6F04A;font-weight:800">02</span><b style="display:block;font-size:22px;margin:8px 0 6px">Interés</b><span style="font-size:16px;color:#D9D7D2">Toques, guardados y eventos agendados.</span></div>
+<div><span style="color:#E6F04A;font-weight:800">03</span><b style="display:block;font-size:22px;margin:8px 0 6px">Canjes</b><span style="font-size:16px;color:#D9D7D2">Cuántos lo canjearon y cuántos lo usaron en tu local.</span></div>
+<div><span style="color:#E6F04A;font-weight:800">04</span><b style="display:block;font-size:22px;margin:8px 0 6px">Comunidad</b><span style="font-size:16px;color:#D9D7D2">Cuánto circula entre amigos.</span></div>
+</div>
+</div>
+</section>
+
+<section id="preguntas" class="wrap sec">
+<h2 class="h2" style="margin-bottom:30px">Preguntas frecuentes</h2>
+<details><summary>¿Cuesta algo?</summary><p>No. Sumar tu beneficio es sin cargo. La publicidad es opcional y los comercios fundadores la prueban 3 meses gratis.</p></details>
+<details><summary>¿Tengo que instalar algo?</summary><p>No. Los canjes se validan desde el navegador del celu o la compu.</p></details>
+<details><summary>¿Qué beneficio puedo dar?</summary><p>El que quieras: un descuento, un 2×1, algo de regalo con la compra. Te ayudamos a calcular cuántos tecoins vale.</p></details>
+<details><summary>¿Tengo tienda online, sirve?</summary><p>Sí. Nos pasás códigos de un solo uso y teca le da uno distinto a cada persona.</p></details>
+<details style="border-bottom:1.5px solid #141210"><summary>¿Puedo darme de baja?</summary><p>Sí, avisando con 15 días, para cuidar a quienes estaban juntando tecoins.</p></details>
+</section>
+
+<section id="contacto" class="wrap sec" style="max-width:1280px">
+<div class="contacto" style="background:#E3EDFB;border-radius:36px;padding:64px;display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start">
+<div style="flex:1 1 340px;min-width:0">
+<h2 style="font-size:76px;line-height:.92;letter-spacing:-0.045em;margin:0 0 20px">Sumá tu comercio.</h2>
+<p style="font-size:19px;line-height:1.45;margin:0">Contanos quién sos y te escribimos para armar tu beneficio juntos.</p>
+<a href="#contacto" data-form class="cm-btn solo-celu-btn" style="display:none;margin-top:22px">Completar el formulario</a>
+</div>
+<div class="formwrap" id="cm-formwrap" style="flex:1 1 520px;min-width:0">
+<form class="form" id="cm-form" novalidate>
+<div class="full x" style="justify-content:space-between;align-items:flex-start;gap:12px"><h2 style="font-size:32px;line-height:.95;letter-spacing:-0.04em;margin:0">Sumá tu comercio.</h2><button type="button" data-cerrar aria-label="Cerrar" style="flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#fff;box-shadow:inset 0 0 0 1.5px #141210;cursor:pointer;font-size:18px;color:#141210">✕</button></div>
+<label class="f full">Nombre del comercio<input name="comercio" type="text" placeholder="Ej. Café Mirlo" required></label>
+<fieldset class="full" style="border:0;margin:0;padding:0"><legend style="font-weight:800;font-size:14px;margin-bottom:8px">Rubro</legend>
+<div class="rubros">
+<label><input type="radio" name="rubro" value="Librería" checked>Librería</label>
+<label><input type="radio" name="rubro" value="Café o bar">Café o bar</label>
+<label><input type="radio" name="rubro" value="Cine o teatro">Cine o teatro</label>
+<label><input type="radio" name="rubro" value="Editorial">Editorial</label>
+<label><input type="radio" name="rubro" value="Tienda online">Tienda online</label>
+<label><input type="radio" name="rubro" value="Otro">Otro</label>
+</div></fieldset>
+<label class="f">Barrio o web<input name="donde" type="text" placeholder="Palermo · o tu tienda"></label>
+<label class="f">Instagram<input name="instagram" type="text" placeholder="@tucomercio"></label>
+<label class="f">Tu nombre<input name="nombre" type="text" placeholder="Nombre y apellido" autocomplete="name" required></label>
+<label class="f">WhatsApp<input name="whatsapp" type="tel" placeholder="11 2345 6789" autocomplete="tel" required></label>
+<label class="f full">Mail<input name="email" type="email" placeholder="hola@tucomercio.com" autocomplete="email" required></label>
+<label class="f full">¿Tenés una idea de beneficio? <span style="font-weight:300;color:#4F4C47">Opcional</span><textarea name="idea" rows="2" placeholder="Ej. 2×1 en café los martes" style="resize:vertical"></textarea></label>
+<label class="trampa" aria-hidden="true">Web<input name="web" type="text" tabindex="-1" autocomplete="off"></label>
+<label class="full" style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4"><input name="acepto" type="checkbox" style="width:20px;height:20px;margin:0;accent-color:#141210;flex:none">Acepto que teca use estos datos para contactarme. <a href="/privacidad" target="_blank">Privacidad</a></label>
+<div class="err full" id="cm-err" role="alert"></div>
+<button type="submit" class="cm-btn full" id="cm-enviar">Quiero sumarme →</button>
+</form>
+<div class="listo" id="cm-listo" hidden>
+<div style="width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:#E6F04A;display:flex;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#141210" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+<b style="display:block;font-size:30px;letter-spacing:-0.03em">¡Ya te anotamos!</b>
+<p style="font-size:16px;line-height:1.45;margin:12px 0 22px;color:#D9D7D2">Te escribimos por WhatsApp en los próximos días. Mientras, te llega un mail con la confirmación.</p>
+<button type="button" data-cerrar class="cm-btn" style="background:#fff">Listo</button>
+</div>
+</div>
+</div>
+</section>
+
+<footer class="wrap" style="padding-top:56px;padding-bottom:40px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:15px">
+<div><span class="s" style="font-size:22px">teca</span>™ · hecho en Buenos Aires</div>
+<div style="display:flex;gap:22px;flex-wrap:wrap"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:contactoappteca@gmail.com">Contacto</a><a href="https://www.instagram.com/app.teca/" target="_blank" rel="noopener">Instagram</a><a href="https://www.tiktok.com/@app.teca?lang=es" target="_blank" rel="noopener">TikTok</a></div>
+</footer>
+</div>

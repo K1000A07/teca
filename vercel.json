@@ -54,5 +54,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/marcas",
+      "destination": "/comercios",
+      "permanent": true
+    }
   ]
 }
