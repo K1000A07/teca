@@ -132,7 +132,8 @@ async function comercio(req, res) {
   }).catch(() => null)
   if (!r?.ok) {
     const det = r ? await r.json().catch(() => ({})) : {}
-    return res.status(400).json({ error: det.message || 'No se pudo enviar. Probá de nuevo.' })
+    // Solo se muestran los mensajes propios de comercio_solicitar() (raise exception = P0001); el resto, genérico
+    return res.status(400).json({ error: det.code === 'P0001' && det.message ? det.message : 'No se pudo enviar. Probá de nuevo en un rato o escribinos a contactoappteca@gmail.com.' })
   }
 
   const key = process.env.BREVO_API_KEY

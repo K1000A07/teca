@@ -5,7 +5,7 @@
 .cm a{color:#141210}
 .cm b,.cm h1,.cm h2,.cm h3,.cm strong{font-weight:800}
 .cm .s{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-0.01em}
-.cm .wrap{max-width:1200px;margin:0 auto;padding-left:40px;padding-right:40px}
+.cm .wrap{max-width:1000px;margin:0 auto;padding-left:40px;padding-right:40px}
 .cm .cm-btn{display:inline-block;font-weight:800;font-size:18px;text-decoration:none;background:#E6F04A;padding:18px 30px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210,0 4px 0 #141210;border:0;cursor:pointer;color:#141210;font-family:inherit}
 .cm .btn2{display:inline-block;font-weight:800;font-size:18px;text-decoration:none;padding:18px 26px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210}
 .cm .pill{display:inline-block;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;background:#E6F04A;padding:8px 14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210}
@@ -45,7 +45,8 @@
  .cm .cm-btn{font-size:17px;padding:17px;display:block;width:100%;text-align:center}
  .cm .hero-ctas{flex-direction:column}
  .cm .hero-ctas .btn2{display:none}
- .cm .phone{transform:scale(.82);transform-origin:center top;margin-bottom:-90px}
+ .cm .phone{flex-basis:100% !important;max-width:330px}
+ .cm .faja{font-size:26px !important}
  .cm .card{padding:24px !important}
  .cm .card h3{font-size:28px !important}
  .cm .fund{padding:26px 22px !important}
@@ -66,55 +67,50 @@
 </style>
 <div class="cm">
 
-<header class="wrap" style="padding-top:28px;padding-bottom:28px;display:flex;align-items:center;justify-content:space-between;gap:20px">
-<a href="/" class="s" style="font-size:44px;text-decoration:none;line-height:1">teca</a>
-<nav style="display:flex;align-items:center;gap:26px;font-size:16px">
+<header class="wrap" style="padding-top:34px;display:flex;align-items:center;justify-content:space-between;gap:20px">
+<a href="/" class="s" style="font-size:52px;text-decoration:none;line-height:1;letter-spacing:-0.03em">teca</a>
+<nav style="display:flex;align-items:center;gap:28px;font-weight:800;font-size:16px">
 <a href="#formas" class="solo-compu" style="text-decoration:none">Cómo funciona</a>
 <a href="/comercios/formatos" class="solo-compu" style="text-decoration:none">Formatos</a>
 <a href="#preguntas" class="solo-compu" style="text-decoration:none">Preguntas</a>
-<a href="#contacto" data-form class="btn-top" style="text-decoration:none;font-weight:800;padding:12px 22px;border-radius:99px;background:#E6F04A;box-shadow:inset 0 0 0 1.5px #141210">Sumar mi comercio</a>
+<a href="#contacto" data-form class="btn-top" style="text-decoration:none;font-weight:800;font-size:15px;letter-spacing:-0.02em;padding:12px 22px;border-radius:99px;background:#E6F04A;box-shadow:inset 0 0 0 1.5px #141210,0 10px 24px -14px rgba(0,0,0,.5)">Sumar mi comercio →</a>
 </nav>
 </header>
 
-<section class="wrap" style="padding-top:40px;padding-bottom:90px;display:flex;gap:56px;align-items:center;flex-wrap:wrap">
-<div class="hero-txt" style="flex:1 1 520px;min-width:0">
-<span class="pill">Sumarte es 100% sin cargo</span>
-<h1 style="font-weight:800;font-size:92px;line-height:.9;letter-spacing:-0.045em;margin:26px 0 24px">Tu comercio, en el estante de <span class="s" style="font-size:1.08em;letter-spacing:-0.02em">teca.</span></h1>
-<p style="font-size:21px;line-height:1.45;margin:0 0 34px;max-width:560px">Lectores y cinéfilos de 18 a 40 años juntan tecoins mientras registran lo que leen y miran. Vos ponés un beneficio y ellos van a tu local a canjearlo.</p>
+<section class="wrap" style="padding-top:70px;padding-bottom:80px;display:flex;gap:40px;align-items:center;flex-wrap:wrap">
+<div class="hero-txt" style="flex:1 1 460px;min-width:0">
+<span class="pill">Sumarte es sin cargo</span>
+<h1 style="font-weight:800;font-size:80px;line-height:.88;letter-spacing:-0.05em;margin:26px 0 24px">Tu comercio, en el estante de <span class="s" style="font-size:1.08em;letter-spacing:-0.02em">teca.</span></h1>
+<p style="font-size:21px;line-height:1.4;margin:0 0 34px;max-width:440px">Ofrecé un beneficio y lectores y cinéfilos van a tu local a canjearlo con sus tecoins.</p>
 <div class="hero-ctas" style="display:flex;gap:14px;flex-wrap:wrap">
 <a href="#contacto" data-form class="cm-btn">Sumar mi comercio →</a>
 <a href="#como" class="btn2">Cómo funciona</a>
 </div>
 </div>
-<div class="phone" style="flex:0 1 380px;display:flex;justify-content:center;position:relative;min-height:540px;margin:0 auto">
-<div style="width:280px;height:540px;border-radius:40px;background:#fff;box-shadow:inset 0 0 0 2px #141210;padding:26px 18px;display:flex;flex-direction:column;gap:12px">
-<div style="font-weight:800;font-size:22px;letter-spacing:-0.03em">Beneficios</div>
-<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="width:18px;height:18px;border-radius:50%;background:#E6F04A;box-shadow:inset 0 0 0 1.5px #141210"></span><b>320</b> tecoins</div>
-<div style="background:#E3EDFB;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px">
-<span style="align-self:flex-start;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;background:#E6F04A;padding:3px 8px;border-radius:99px;box-shadow:inset 0 0 0 1px #141210">Solo martes</span>
-<b style="font-size:17px;letter-spacing:-0.02em">2×1 en café con medialunas</b>
-<span style="font-size:12px;color:#4F4C47">Café Mirlo · Palermo · a 900 m</span>
-<span style="align-self:flex-start;margin-top:6px;font-weight:800;font-size:13px;background:#141210;color:#fff;padding:8px 14px;border-radius:99px">Canjear por 120</span>
-</div>
-<div style="background:#E3EDFB;border-radius:16px;padding:14px"><b style="font-size:15px">15% off en libros</b><div style="font-size:12px;color:#4F4C47;margin-top:4px">Librería Brisa · Villa Crespo</div></div>
-<div style="background:#F3F4F6;border-radius:16px;padding:14px"><b style="font-size:15px">2×1 en entradas</b><div style="font-size:12px;color:#4F4C47;margin-top:4px">Cine Lumen · Almagro</div></div>
-<div style="font-size:10px;color:#6B6862;margin-top:auto;text-align:center">Los comercios del ejemplo son ficticios.</div>
-</div>
-<div style="position:absolute;right:-10px;bottom:70px;width:190px;background:#fff;border-radius:18px;box-shadow:inset 0 0 0 1.5px #141210,0 6px 0 #141210;padding:16px;transform:rotate(4deg);text-align:center">
+<div class="phone" style="flex:0 0 330px;position:relative;height:600px;margin:0 auto">
+<div style="position:absolute;left:24px;top:0;width:281px;height:590px;border-radius:40px;background:#fff;box-shadow:inset 0 0 0 2px #141210;overflow:hidden">
+<div style="width:390px;transform:scale(.72);transform-origin:0 0;padding-top:14px">
+<div style="display:flex;align-items:center;gap:10px;padding:24px 14px 0"><span style="width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #141210;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="#141210" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><b style="font-size:26px;letter-spacing:-0.045em">Tecoins</b></div>
+<div style="margin:14px 20px 0;padding:16px 18px;border-radius:22px;background:#141210;color:#fff;display:flex;align-items:center;justify-content:space-between"><div><div style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#D9D6D0">Tenés</div><div style="display:flex;align-items:center;gap:8px;margin-top:4px"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="10.6" fill="#E6F04A" stroke="#E6F04A" stroke-width="1.5"></circle><circle cx="12" cy="12" r="8" fill="none" stroke="#141210" stroke-width=".7" opacity=".45"></circle><path d="M13.5 5.6 11.3 15.1c-.35 1.6.3 2.5 1.6 2.5 1 0 1.8-.6 2.5-1.5M8.9 9.5h6.7" fill="none" stroke="#141210" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><b style="font-size:44px;letter-spacing:-0.05em;line-height:1;color:#E6F04A">320</b></div></div><span style="border-radius:99px;padding:10px 16px;font-weight:800;font-size:14px;background:#E6F04A;color:#141210">Cómo sumar</span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;padding:24px 20px 0"><b style="font-size:26px;letter-spacing:-0.045em">Beneficios</b><span style="font-weight:800;font-size:14px;text-decoration:underline">Conocer todos</span></div>
+<div style="display:flex;gap:12px;padding:12px 0 0 20px;overflow:hidden"><div style="flex:none;width:300px;height:160px;border-radius:20px;background:#E3EDFB;display:flex;overflow:hidden"><div style="flex:1;padding:16px;display:flex;flex-direction:column"><span style="align-self:flex-start;font-weight:800;font-size:13px;background:#E6F04A;padding:4px 10px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210">Solo martes</span><b style="font-size:20px;line-height:1.1;letter-spacing:-0.03em;margin-top:10px">2×1 en café con medialunas</b><span style="margin-top:auto;display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px">Canjear por 120 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="10.6" fill="#E6F04A" stroke="#141210" stroke-width="1.5"></circle><circle cx="12" cy="12" r="8" fill="none" stroke="#141210" stroke-width=".7" opacity=".45"></circle><path d="M13.5 5.6 11.3 15.1c-.35 1.6.3 2.5 1.6 2.5 1 0 1.8-.6 2.5-1.5M8.9 9.5h6.7" fill="none" stroke="#141210" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></div><div style="width:100px;background:#A9C6F2;display:flex;align-items:center;justify-content:center"><span style="width:58px;height:58px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #141210;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:30px">m</span></div></div><div style="flex:none;width:300px;height:160px;border-radius:20px;background:#E3EDFB;display:flex;overflow:hidden"><div style="flex:1;padding:16px;display:flex;flex-direction:column"><span style="align-self:flex-start;font-weight:800;font-size:13px;background:#E6F04A;padding:4px 10px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #141210">Todos los días</span><b style="font-size:20px;line-height:1.1;letter-spacing:-0.03em;margin-top:10px">15% off en libros</b><span style="margin-top:auto;display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px">Canjear por 80 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="10.6" fill="#E6F04A" stroke="#141210" stroke-width="1.5"></circle><circle cx="12" cy="12" r="8" fill="none" stroke="#141210" stroke-width=".7" opacity=".45"></circle><path d="M13.5 5.6 11.3 15.1c-.35 1.6.3 2.5 1.6 2.5 1 0 1.8-.6 2.5-1.5M8.9 9.5h6.7" fill="none" stroke="#141210" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></div><div style="width:100px;background:#A9C6F2;display:flex;align-items:center;justify-content:center"><span style="width:58px;height:58px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #141210;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:30px">b</span></div></div></div>
+<div style="padding:22px 20px 0"><b style="font-size:24px;letter-spacing:-0.045em">Tus movimientos</b>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #EAE7E1"><div><b style="font-size:15px">La hipótesis del amor</b><div style="font-size:13px;color:#6B6862">Cargaste un libro · hoy</div></div><b style="font-size:16px">+37</b></div><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #EAE7E1"><div><b style="font-size:15px">Tomi guardó tu reseña</b><div style="font-size:13px;color:#6B6862">Premio por guardar · ayer</div></div><b style="font-size:16px">+2</b></div><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;"><div><b style="font-size:15px">2×1 en entradas de cine</b><div style="font-size:13px;color:#6B6862">Canjeaste un beneficio · 28 nov</div></div><b style="font-size:16px">−150</b></div></div>
+</div></div>
+<div style="position:absolute;right:0;bottom:30px;width:190px;background:#fff;border-radius:18px;box-shadow:inset 0 0 0 1.5px #141210,0 6px 0 #141210;padding:16px;transform:rotate(4deg);text-align:center">
 <div style="font-size:11px;color:#4F4C47">Mostrá este código</div>
 <div style="font-weight:800;font-size:34px;letter-spacing:.06em;margin:4px 0">482 913</div>
 <div style="height:6px;border-radius:9px;background:#E3EDFB;overflow:hidden"><div style="width:62%;height:100%;background:#141210"></div></div>
 <div style="font-size:11px;color:#4F4C47;margin-top:6px">Vence en 6:12 · @lectora</div>
 </div>
+<div style="position:absolute;left:30px;bottom:0;font-size:10px;color:#6B6862">Los comercios del ejemplo son ficticios.</div>
 </div>
 </section>
 
-<div style="border-top:1.5px solid #141210;border-bottom:1.5px solid #141210;padding:18px 22px;display:flex;justify-content:center;gap:10px 30px;flex-wrap:wrap;font-weight:800;font-size:18px">
-<span>librerías</span><span>cafés</span><span>cines</span><span>editoriales</span><span>teatros</span><span>tiendas online</span><span>disquerías</span>
-</div>
+<div class="faja" style="overflow:hidden;background:#141210;color:#E6F04A;padding:14px 0;white-space:nowrap;font-weight:800;font-size:40px;letter-spacing:-0.03em"><div style="display:inline-block;animation:tecaMarq 18s linear infinite"><span style="padding:0 18px">librerías</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">cafés</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">cines</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">editoriales</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">teatros</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">tiendas online</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">disquerías</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">beneficios</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">librerías</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">cafés</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">cines</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">editoriales</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">teatros</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">tiendas online</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">disquerías</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span><span style="padding:0 18px">beneficios</span><span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic">✳</span></div></div>
 
 <section id="formas" class="wrap sec">
-<h2 class="h2" style="max-width:760px">Dos formas de estar en <span class="s">teca.</span></h2>
+<h2 class="h2">Dos formas de<br>estar en <span class="s">teca.</span></h2>
 <p style="font-size:20px;line-height:1.45;margin:0 0 44px;max-width:720px">Con el beneficio, la gente va a tu local. Con la publicidad, te ve aunque no canjee nada. Podés usar una, la otra o las dos.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
 <div class="card" style="background:#E3EDFB;border-radius:28px;padding:40px;display:flex;flex-direction:column;gap:16px">
@@ -133,7 +129,8 @@
 </section>
 
 <section id="como" class="wrap sec">
-<h2 class="h2" style="margin-bottom:44px">Así se canjea.</h2>
+<h2 class="h2">Así se canjea.</h2>
+<p style="font-size:20px;line-height:1.45;margin:0 0 44px">Las personas cambian sus tecoins por beneficios.</p>
 <div class="grid">
 <div style="display:flex;flex-direction:column;gap:14px"><div class="stepbox"><div class="mini" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">2×1 en café</b><span style="color:#4F4C47">Café Mirlo · Solo martes</span><span style="text-align:center;font-weight:800;background:#E6F04A;border-radius:99px;padding:6px;box-shadow:inset 0 0 0 1px #141210">Canjear</span></div></div><b style="font-size:22px;letter-spacing:-0.02em">1. Canjea en teca</b><span style="font-size:17px;line-height:1.45">La persona cambia sus tecoins por tu beneficio.</span></div>
 <div style="display:flex;flex-direction:column;gap:14px"><div class="stepbox"><div class="mini" style="text-align:center"><span style="color:#4F4C47">Mostrá este código</span><div style="font-weight:800;font-size:28px;letter-spacing:.06em;margin:4px 0">482 913</div><span style="color:#4F4C47">Vence en 6:12</span></div></div><b style="font-size:22px;letter-spacing:-0.02em">2. Muestra un código</b><span style="font-size:17px;line-height:1.45">En tu local, un código que vence en minutos. Online, un código único de un solo uso.</span></div>
@@ -180,7 +177,7 @@
 <details style="border-bottom:1.5px solid #141210"><summary>¿Puedo darme de baja?</summary><p>Sí, avisando con 15 días, para cuidar a quienes estaban juntando tecoins.</p></details>
 </section>
 
-<section id="contacto" class="wrap sec" style="max-width:1280px">
+<section id="contacto" class="wrap sec">
 <div class="contacto" style="background:#E3EDFB;border-radius:36px;padding:64px;display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start">
 <div style="flex:1 1 340px;min-width:0">
 <h2 style="font-size:76px;line-height:.92;letter-spacing:-0.045em;margin:0 0 20px">Sumá tu comercio.</h2>
