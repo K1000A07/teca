@@ -138,16 +138,18 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
     setDone(res.data)
   }
 
-  // Pasado el tope diario igual hay festejo (más chico, sin tecoins): "Sumaste un título a tu …teca" y abajo, en chiquito, el aviso del tope
-  const tope = done?.sin_tecoins === 'tope'
+  // Siempre hay festejo. Si no sumó tecoins (tope del día, repetido o cualquier otro motivo) no se dice "Sumaste 0":
+  // va "¡Sumaste una serie a tu videoteca!" con festejo más chico y abajo, en chiquito, por qué no sumó
+  const sinCoins = !!done && (done.coins || 0) === 0
+  const tope = sinCoins && done.sin_tecoins === 'tope'
   const [hoy, setHoy] = useState(null)
   useEffect(() => { if (tope) sb.rpc('tecoins_hoy').then(({ data }) => { if (data) setHoy(data) }) }, [tope])
-  useEffect(() => { if (done) { const chico = tope && !desafioUp?.coins; buzz(chico ? 20 : [20, 40, 20]); const t = setTimeout(() => confetti(undefined, undefined, chico ? 22 : 46), 350); return () => clearTimeout(t) } }, [done])
+  useEffect(() => { if (done) { const chico = sinCoins && !desafioUp?.coins; buzz(chico ? 20 : [20, 40, 20]); const t = setTimeout(() => confetti(undefined, undefined, chico ? 22 : 46), 350); return () => clearTimeout(t) } }, [done])
 
   if (done) { const extra = desafioUp?.coins || 0; return (
     <Sheet onClose={onClose}>
       <div style={{ textAlign: 'center', padding: '10px 0 4px' }}>
-        {tope ? <TituloSumado done={done} extra={extra} /> : <>
+        {sinCoins ? <TituloSumado done={done} extra={extra} /> : <>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 46, letterSpacing: '-0.05em' }}>+{done.coins + extra} <Coin s={42} /></div>
         <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.coins + extra} tecoins!</h2>
         <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu {KINDS[done.kind].teca}<span className="serif">teca</span>.{extra > 0 && <><br />{done.coins} por cargarl{done.kind === 'movie' ? 'a' : 'o'} y {extra} por el desafío.</>}</p>
@@ -160,6 +162,7 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
         )}
         {desafioUp && <DesafioSumaste up={desafioUp} />}
         {tope && <TopeNota done={done} hoy={hoy} />}
+        {sinCoins && !tope && done.sin_tecoins === 'repetido' && <div style={{ marginTop: 18, color: 'var(--gris)', fontWeight: 300, fontSize: 12.5, lineHeight: 1.4 }}>Est{done.kind === 'book' ? 'e' : 'a'} {KINDS[done.kind].label} ya te había dado tecoins antes, así que esta vez no vuelve a sumar.</div>}
         <AdSlot place="sumaste" style={{ marginTop: 18 }} />
         <div style={{ marginTop: 22 }}><button className="btn" onClick={onClose}>Ver mi {KINDS[done.kind].teca}teca</button></div>
       </div>
@@ -266,9 +269,9 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
 // primero el festejo de que sumaste el título y, abajo y en chiquito, el aviso del tope con la fila de hoy
 const TOPE = { movie: 2, book: 1, show: 1 }
 const TOPE_TXT = {
-  movie: 'Completaste el tope de tecoins de pelis de hoy. Mañana vuelven a sumar.',
-  book: 'Completaste el tope de tecoins de libros de hoy. Mañana vuelven a sumar.',
-  show: 'Completaste el tope de tecoins de series de hoy. Mañana vuelven a sumar.',
+  movie: 'Ya llegaste al tope de pelis que suman tecoins por día (2). Mañana vuelven a sumar.',
+  book: 'Ya llegaste al tope de libros que suman tecoins por día (1). Mañana vuelven a sumar.',
+  show: 'Ya llegaste al tope de series que suman tecoins por día (1). Mañana vuelven a sumar.',
 }
 function TituloSumado({ done, extra }) {
   const k = KINDS[done.kind]
