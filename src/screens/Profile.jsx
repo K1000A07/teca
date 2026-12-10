@@ -276,7 +276,7 @@ export function Tecoins({ ctx }) {
       <Back onBack={ctx.back} title="Tecoins" right={<CoinPill n={ctx.coins} />} />
       <div className="pad">
         <h1 className="h" style={{ fontSize: 30 }}>Cómo se suman</h1>
-        <p className="body" style={{ marginTop: 6, fontSize: 14 }}>Cada título que terminás suma. Lo que lleva más tiempo, vale más.</p>
+        <p className="body" style={{ marginTop: 6, fontSize: 14 }}>Cada título que terminás suma. Lo que lleva más tiempo, vale más. Por día suman hasta 2 pelis, 1 libro y 1 serie.</p>
         <AdSlot place="tecoins" style={{ marginTop: 16 }} />
         <TG ic="book" t="Libros"><TRow t="Libro corto" sub="Hasta 250 páginas" n={COINS.bookShort} /><TRow t="Libro largo" sub="Más de 250 páginas" n={COINS.bookLong} /><TRow t="En papel" sub="Si lo leíste en ebook, no suma extra" n={COINS.paper} plus /></TG>
         <TG ic="clap" t="Pelis"><TRow t="Estreno" sub="Salió hace menos de un año" n={COINS.movieNew} /><TRow t="De catálogo" sub="Salió hace más de un año" n={COINS.movieCatalog} /></TG>
