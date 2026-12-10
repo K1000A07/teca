@@ -4,9 +4,9 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 export const buzz = (p = 15) => { try { navigator.vibrate?.(p) } catch {} }
 
 const COLORS = ['#E6F04A', '#A9C6F2', '#141210', '#FFFFFF', '#E3EDFB']
-export function confetti(x = innerWidth / 2, y = innerHeight * 0.42) {
+export function confetti(x = innerWidth / 2, y = innerHeight * 0.42, n = 46) {
   if (reduced() || !document.body.animate) return
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < n; i++) {
     const e = document.createElement('div')
     const k = Math.random(), s = 8 + Math.random() * 10
     const shape = k < 0.4 ? [s * 0.6, s * 1.5, '2px'] : k < 0.7 ? [s, s, '50%'] : [s * 1.4, s * 0.6, '99px']

@@ -138,16 +138,16 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
     setDone(res.data)
   }
 
-  // Pasado el tope diario no hay festejo: se muestra el aviso y cuánto lleva hoy de cada tipo
+  // Pasado el tope diario igual hay festejo (más chico, sin tecoins): "Sumaste un título a tu …teca" y abajo, en chiquito, el aviso del tope
   const tope = done?.sin_tecoins === 'tope'
   const [hoy, setHoy] = useState(null)
   useEffect(() => { if (tope) sb.rpc('tecoins_hoy').then(({ data }) => { if (data) setHoy(data) }) }, [tope])
-  useEffect(() => { if (done && (!tope || desafioUp?.coins)) { buzz([20, 40, 20]); const t = setTimeout(() => confetti(), 350); return () => clearTimeout(t) } }, [done])
+  useEffect(() => { if (done) { const chico = tope && !desafioUp?.coins; buzz(chico ? 20 : [20, 40, 20]); const t = setTimeout(() => confetti(undefined, undefined, chico ? 22 : 46), 350); return () => clearTimeout(t) } }, [done])
 
   if (done) { const extra = desafioUp?.coins || 0; return (
     <Sheet onClose={onClose}>
       <div style={{ textAlign: 'center', padding: '10px 0 4px' }}>
-        {tope ? <TopeAviso done={done} hoy={hoy} extra={extra} /> : <>
+        {tope ? <TituloSumado done={done} extra={extra} /> : <>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 46, letterSpacing: '-0.05em' }}>+{done.coins + extra} <Coin s={42} /></div>
         <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.coins + extra} tecoins!</h2>
         <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu {KINDS[done.kind].teca}<span className="serif">teca</span>.{extra > 0 && <><br />{done.coins} por cargarl{done.kind === 'movie' ? 'a' : 'o'} y {extra} por el desafío.</>}</p>
@@ -159,6 +159,7 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
           </div>
         )}
         {desafioUp && <DesafioSumaste up={desafioUp} />}
+        {tope && <TopeNota done={done} hoy={hoy} />}
         <AdSlot place="sumaste" style={{ marginTop: 18 }} />
         <div style={{ marginTop: 22 }}><button className="btn" onClick={onClose}>Ver mi {KINDS[done.kind].teca}teca</button></div>
       </div>
@@ -261,28 +262,36 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
   )
 }
 
-// Aviso al cargar pasado el tope diario de tecoins (2 pelis, 1 libro y 1 serie por día; supabase/55_tope_tecoins.sql)
+// Pasado el tope diario de tecoins (2 pelis, 1 libro y 1 serie por día; supabase/55_tope_tecoins.sql):
+// primero el festejo de que sumaste el título y, abajo y en chiquito, el aviso del tope con la fila de hoy
 const TOPE = { movie: 2, book: 1, show: 1 }
 const TOPE_TXT = {
-  movie: ['Tope de pelis de hoy', 'Por día suman tecoins 2 pelis. Esta ya está en tu ', ' y cuenta para el ranking. Mañana vuelven a sumar.'],
-  book: ['Tope de libros de hoy', 'Por día suma tecoins 1 libro. Este ya está en tu ', ' y cuenta para el ranking. Mañana vuelve a sumar.'],
-  show: ['Tope de series de hoy', 'Por día suma tecoins 1 serie. Esta ya está en tu ', ' y cuenta para el ranking. Mañana vuelve a sumar.'],
+  movie: 'Completaste el tope de tecoins de pelis de hoy. Mañana vuelven a sumar.',
+  book: 'Completaste el tope de tecoins de libros de hoy. Mañana vuelven a sumar.',
+  show: 'Completaste el tope de tecoins de series de hoy. Mañana vuelven a sumar.',
 }
-function TopeAviso({ done, hoy, extra }) {
-  const [titulo, antes, despues] = TOPE_TXT[done.kind]
+function TituloSumado({ done, extra }) {
+  const k = KINDS[done.kind]
   return (
     <>
-      <div style={{ width: 64, height: 64, margin: '0 auto', borderRadius: '50%', background: 'var(--cell)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n={KINDS[done.kind].icon} s={28} w={2} /></div>
-      <h2 className="h" style={{ fontSize: 28, marginTop: 16 }}>{titulo}</h2>
-      <p className="body" style={{ marginTop: 8 }}>{antes}{KINDS[done.kind].teca}<span className="serif">teca</span>{despues}{extra > 0 && <><br />El desafío te dio {extra} tecoins.</>}</p>
-      <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 16, fontWeight: 800, fontSize: 12 }}>
-        <span style={{ padding: '6px 10px', borderRadius: 99, background: 'var(--cell)' }}>Hoy</span>
+      {extra > 0
+        ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 46, letterSpacing: '-0.05em' }}>+{extra} <Coin s={42} /></div>
+        : <div style={{ width: 72, height: 72, margin: '0 auto', borderRadius: '50%', background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n={k.icon} s={32} w={2} /></div>}
+      <h2 className="h" style={{ fontSize: 28, marginTop: 14 }}>¡Sumaste {done.kind === 'movie' ? 'una peli' : done.kind === 'book' ? 'un libro' : 'una serie'} a tu {k.teca}<span className="serif" style={{ fontWeight: 400 }}>teca</span>!</h2>
+      <p className="body" style={{ marginTop: 8 }}>{done.title} ya está en tu estante y cuenta para el ranking.{extra > 0 && <><br />El desafío te dio {extra} tecoins.</>}</p>
+    </>
+  )
+}
+function TopeNota({ done, hoy }) {
+  return (
+    <div style={{ marginTop: 18, color: 'var(--gris)' }}>
+      <div style={{ fontWeight: 300, fontSize: 12.5, lineHeight: 1.4 }}>{TOPE_TXT[done.kind]}</div>
+      <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 5, marginTop: 8, fontWeight: 800, fontSize: 10.5, color: 'var(--ink)' }}>
         {KIND_ORDER.map((k) => {
           const n = Math.min(hoy?.[k] ?? (k === done.kind ? TOPE[k] : 0), TOPE[k])
-          const lleno = k === done.kind
-          return <span key={k} style={{ padding: '6px 10px', borderRadius: 99, background: lleno ? 'var(--lim)' : 'var(--cell)', boxShadow: lleno ? 'inset 0 0 0 1px var(--ink)' : 'none' }}>{KINDS[k].plural[0].toUpperCase() + KINDS[k].plural.slice(1)} {n}/{TOPE[k]}</span>
+          return <span key={k} style={{ padding: '4px 8px', borderRadius: 99, background: n >= TOPE[k] ? 'var(--lim)' : 'var(--cell)' }}>{KINDS[k].plural[0].toUpperCase() + KINDS[k].plural.slice(1)} {n}/{TOPE[k]}</span>
         })}
       </div>
-    </>
+    </div>
   )
 }
