@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
-import { Avatar } from '../ui.jsx'
+import { Avatar, Back } from '../ui.jsx'
 import { TopBar } from './Home.jsx'
+import { buscadorActivo } from '../flags.js'
 
 export function Ranking({ ctx }) {
   const [period, setPeriod] = useState('year')
@@ -28,9 +29,12 @@ export function Ranking({ ctx }) {
       </div>
     </button>
   )
+  const enConecta = buscadorActivo(ctx.profile)
   return (
     <div>
-      <TopBar title="Ranking" ctx={ctx} coins={false} />
+      {enConecta
+        ? <Back onBack={() => (ctx.canBack ? ctx.back() : ctx.tab('friends'))} title="Ranking" />
+        : <TopBar title="Ranking" ctx={ctx} coins={false} />}
       <div className="pad light">General · todos los que usan teca</div>
       <div className="row" style={{ gap: 6, padding: '12px 20px 0' }}>
         <button className="chip on">general</button>

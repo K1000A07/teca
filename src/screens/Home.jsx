@@ -12,12 +12,13 @@ import { Coin } from '../ui.jsx'
 import { pushSupported, enablePush } from '../push.js'
 import { isStandalone, InstallCard } from './Tutorial.jsx'
 
-export function TopBar({ title, ctx, coins = true }) {
+export function TopBar({ title, ctx, coins = true, extra = null }) {
   return (
     <div className="top">
       <h1 className="h" style={{ fontSize: 34 }}>{title}</h1>
       <div className="row" style={{ gap: 8 }}>
         {coins && <span data-tour="coins" style={{ display: 'inline-flex', borderRadius: 99 }}><CoinPill n={ctx.coins} onClick={() => ctx.go('tecoins')} /></span>}
+        {extra}
         <button className="iconbtn" aria-label="Novedades" onClick={() => ctx.go('news')}><Icon n="bell" s={19} />{ctx.hasNews && <span className="dot" />}</button>
       </div>
     </div>

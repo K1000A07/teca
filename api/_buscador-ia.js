@@ -1,0 +1,351 @@
+// Helpers de servidor para el Buscador: Dónde verla (TMDB AR), Descubrir por género y Preguntale a teca (Gemini 2.5 Flash-Lite).
+// Empieza con "_" así NO cuenta como función extra en el límite de 12 de Vercel Hobby.
+
+const SUPABASE_URL = 'https://oeppdldydozrraebsquz.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_St106bWGOlC32-woOSJipw_bizgRilX'
+
+const TMDB_GENRES = { 28: ['accion'], 12: ['accion'], 10759: ['accion'], 16: ['animacion'], 35: ['comedia'], 80: ['thriller'], 53: ['thriller'], 99: ['noficcion'], 18: ['drama'], 14: ['fantasia'], 36: ['historia'], 10752: ['historia'], 10768: ['historia'], 27: ['terror'], 9648: ['misterio'], 10749: ['amor'], 878: ['scifi'], 10765: ['scifi', 'fantasia'] }
+const GENRE_TO_TMDB = {
+  movie: { amor: 10749, drama: 18, comedia: 35, thriller: 53, misterio: 9648, terror: 27, scifi: 878, fantasia: 14, accion: 28, historia: 36, animacion: 16, noficcion: 99 },
+  tv: { amor: 10749, drama: 18, comedia: 35, thriller: 80, misterio: 9648, terror: 9648, scifi: 10765, fantasia: 10765, accion: 10759, historia: 10768, animacion: 16, noficcion: 99 },
+}
+const fromTmdb = (ids = []) => [...new Set(ids.flatMap((i) => TMDB_GENRES[i] || []))].slice(0, 3)
+const norm = (x) => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+
+const PLAT_MAP = [
+  [/netflix/i, 'Netflix'],
+  [/amazon prime|prime video/i, 'Prime Video'],
+  [/^max$|hbo max/i, 'Max'],
+  [/disney/i, 'Disney+'],
+  [/apple tv/i, 'Apple TV+'],
+  [/mubi/i, 'MUBI'],
+  [/paramount/i, 'Paramount+'],
+  [/mercado play/i, 'Mercado Play'],
+  [/flow/i, 'Flow'],
+  [/star\+/i, 'Disney+'],
+  [/google play/i, 'Google Play'],
+]
+function cleanProvider(p) {
+  const raw = p.provider_name || ''
+  const hit = PLAT_MAP.find(([re]) => re.test(raw))
+  return {
+    name: hit ? hit[1] : raw,
+    logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null,
+  }
+}
+function dedupeProviders(list = []) {
+  const seen = new Set()
+  const out = []
+  for (const p of list) {
+    const c = cleanProvider(p)
+    if (!c.name || seen.has(c.name)) continue
+    seen.add(c.name)
+    out.push(c)
+  }
+  return out
+}
+
+// ----- 1) Dónde verla + ficha detallada (Argentina, TMDB) -----
+export async function handleDonde(req, res, nowPlaying) {
+  res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
+  const key = process.env.TMDB_KEY
+  if (!key) return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
+
+  const kindParam = req.query.kind === 'show' || req.query.kind === 'tv' ? 'tv' : 'movie'
+  let tmdbId = parseInt(req.query.id) || null
+  const title = String(req.query.title || '').trim()
+  const year = parseInt(req.query.year) || null
+
+  try {
+    if (!tmdbId && title) {
+      const yParam = year ? (kindParam === 'movie' ? `&year=${year}` : `&first_air_date_year=${year}`) : ''
+      const s = await (await fetch(`https://api.themoviedb.org/3/search/${kindParam}?query=${encodeURIComponent(title)}&language=es-AR${yParam}&api_key=${key}`)).json()
+      const first = (s.results || [])[0]
+      if (!first && year) {
+        const s2 = await (await fetch(`https://api.themoviedb.org/3/search/${kindParam}?query=${encodeURIComponent(title)}&language=es-AR&api_key=${key}`)).json()
+        tmdbId = (s2.results || [])[0]?.id || null
+      } else {
+        tmdbId = first?.id || null
+      }
+    }
+    if (!tmdbId) return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
+
+    const [det, playing] = await Promise.all([
+      fetch(`https://api.themoviedb.org/3/${kindParam}/${tmdbId}?language=es-AR&append_to_response=watch/providers,credits&api_key=${key}`).then((r) => r.json()),
+      kindParam === 'movie' ? nowPlaying(key).catch(() => new Set()) : Promise.resolve(new Set()),
+    ])
+
+    const ar = det?.['watch/providers']?.results?.AR || {}
+    const director = kindParam === 'movie'
+      ? (det.credits?.crew || []).find((c) => c.job === 'Director')?.name
+      : (det.created_by || [])[0]?.name
+
+    return res.status(200).json({
+      tmdb_id: tmdbId,
+      title: det.title || det.name || title,
+      creator: director || '',
+      year: parseInt((det.release_date || det.first_air_date || '').slice(0, 4)) || year || null,
+      overview: det.overview || '',
+      runtime: det.runtime || (det.episode_run_time || [])[0] || null,
+      seasons: kindParam === 'tv' ? det.number_of_seasons || null : null,
+      genres: (det.genres || []).flatMap((g) => TMDB_GENRES[g.id] || []).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3),
+      cover_url: det.poster_path ? `https://image.tmdb.org/t/p/w500${det.poster_path}` : null,
+      in_theaters: kindParam === 'movie' ? playing.has(tmdbId) : false,
+      providers: {
+        flatrate: dedupeProviders(ar.flatrate),
+        rent: dedupeProviders(ar.rent),
+        buy: dedupeProviders(ar.buy),
+      },
+    })
+  } catch {
+    return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
+  }
+}
+
+// ----- 2) Descubrir en catálogo global TMDB por género/orden (respaldo cuando hay pocos en teca) -----
+export async function handleDescubrir(req, res) {
+  res.setHeader('Cache-Control', 's-maxage=43200, stale-while-revalidate=86400')
+  const key = process.env.TMDB_KEY
+  if (!key) return res.status(200).json([])
+  const kind = req.query.kind === 'show' ? 'tv' : 'movie'
+  const genre = String(req.query.genre || '').trim()
+  const sort = req.query.sort === 'newest_release'
+    ? (kind === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc')
+    : req.query.sort === 'rating' ? 'vote_average.desc' : 'popularity.desc'
+  const gid = GENRE_TO_TMDB[kind]?.[genre]
+  const minVotes = sort === 'vote_average.desc' ? '&vote_count.gte=250' : '&vote_count.gte=40'
+  const today = new Date().toISOString().slice(0, 10)
+  const dateCap = kind === 'movie' ? `&primary_release_date.lte=${today}` : `&first_air_date.lte=${today}`
+  try {
+    const url = `https://api.themoviedb.org/3/discover/${kind}?language=es-AR&watch_region=AR&sort_by=${sort}${gid ? `&with_genres=${gid}` : ''}${minVotes}${dateCap}&api_key=${key}`
+    const j = await (await fetch(url)).json()
+    const out = (j.results || []).slice(0, 12).map((d) => ({
+      tmdb_id: d.id,
+      kind: kind === 'tv' ? 'show' : 'movie',
+      title: d.title || d.name,
+      creator: '',
+      year: parseInt((d.release_date || d.first_air_date || '').slice(0, 4)) || null,
+      genres: fromTmdb(d.genre_ids),
+      cover_url: d.poster_path ? `https://image.tmdb.org/t/p/w500${d.poster_path}` : null,
+      overview: d.overview || '',
+    }))
+    return res.status(200).json(out)
+  } catch {
+    return res.status(200).json([])
+  }
+}
+
+// ----- 3) Preguntale a teca (IA con Gemini 2.5 Flash-Lite + verificación real en TMDB / Libros) -----
+async function checkRateLimit(token) {
+  if (!token) return true
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/registrar_busqueda_ia`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+    if (!r.ok) return true // fail-open si todavía no corrieron SQL 58
+    const ok = await r.json()
+    return ok !== false
+  } catch {
+    return true
+  }
+}
+
+async function verifyMovieOrShow(cand, key, playing) {
+  const kind = cand.kind === 'show' ? 'tv' : 'movie'
+  const tryQueries = [cand.original_title, cand.title].filter(Boolean)
+  let hit = null
+  for (const q of tryQueries) {
+    const yParam = cand.year ? (kind === 'movie' ? `&year=${cand.year}` : `&first_air_date_year=${cand.year}`) : ''
+    const j = await fetch(`https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(q)}&language=es-AR${yParam}&api_key=${key}`).then((r) => r.json()).catch(() => ({}))
+    hit = (j.results || [])[0]
+    if (!hit && yParam) {
+      const j2 = await fetch(`https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(q)}&language=es-AR&api_key=${key}`).then((r) => r.json()).catch(() => ({}))
+      hit = (j2.results || [])[0]
+    }
+    if (hit) break
+  }
+  if (!hit) return null
+
+  const det = await fetch(`https://api.themoviedb.org/3/${kind}/${hit.id}?language=es-AR&append_to_response=watch/providers,credits&api_key=${key}`).then((r) => r.json()).catch(() => ({}))
+  const ar = det?.['watch/providers']?.results?.AR || {}
+  const director = kind === 'movie'
+    ? (det.credits?.crew || []).find((c) => c.job === 'Director')?.name
+    : (det.created_by || [])[0]?.name
+
+  return {
+    tmdb_id: hit.id,
+    kind: kind === 'tv' ? 'show' : 'movie',
+    title: det.title || det.name || hit.title || hit.name || cand.title,
+    original_title: hit.original_title || hit.original_name || cand.original_title || null,
+    creator: director || cand.creator || '',
+    year: parseInt((hit.release_date || hit.first_air_date || '').slice(0, 4)) || cand.year || null,
+    seasons: kind === 'tv' ? det.number_of_seasons || null : null,
+    runtime: det.runtime || (det.episode_run_time || [])[0] || null,
+    genres: fromTmdb(hit.genre_ids),
+    cover_url: hit.poster_path ? `https://image.tmdb.org/t/p/w500${hit.poster_path}` : null,
+    overview: det.overview || '',
+    in_theaters: kind === 'movie' ? playing.has(hit.id) : false,
+    providers: {
+      flatrate: dedupeProviders(ar.flatrate),
+      rent: dedupeProviders(ar.rent),
+    },
+    reason: cand.reason || '',
+  }
+}
+
+async function verifyBook(cand) {
+  const gKey = process.env.GOOGLE_BOOKS_KEY ? `&key=${process.env.GOOGLE_BOOKS_KEY}` : ''
+  const qParts = [`intitle:${cand.title}`]
+  if (cand.creator) qParts.push(`inauthor:${cand.creator.split(' ').pop()}`)
+  const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(qParts.join(' '))}&maxResults=5&printType=books&country=AR&langRestrict=es${gKey}`
+  let j = await fetch(url).then((r) => r.json()).catch(() => ({}))
+  if (!(j.items || []).length) {
+    const url2 = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`${cand.title} ${cand.creator || ''}`.trim())}&maxResults=5&printType=books&country=AR${gKey}`
+    j = await fetch(url2).then((r) => r.json()).catch(() => ({}))
+  }
+  const best = (j.items || []).find((x) => x.volumeInfo?.imageLinks?.thumbnail) || (j.items || [])[0]
+  if (!best) {
+    return {
+      kind: 'book',
+      title: cand.title,
+      creator: cand.creator || '',
+      year: cand.year || null,
+      pages: null,
+      cover_url: null,
+      genres: [],
+      overview: '',
+      reason: cand.reason || '',
+    }
+  }
+  const v = best.volumeInfo || {}
+  return {
+    kind: 'book',
+    title: v.title || cand.title,
+    creator: (v.authors || [])[0] || cand.creator || '',
+    year: parseInt((v.publishedDate || '').slice(0, 4)) || cand.year || null,
+    pages: v.pageCount || null,
+    cover_url: v.imageLinks?.thumbnail ? v.imageLinks.thumbnail.replace('http://', 'https://').replace('&edge=curl', '') : null,
+    genres: [],
+    overview: v.description || '',
+    reason: cand.reason || '',
+  }
+}
+
+export async function handleIa(req, res, nowPlaying) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Usá POST' })
+  res.setHeader('Cache-Control', 'no-store')
+
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) return res.status(503).json({ error: 'Falta cargar GEMINI_API_KEY en Vercel' })
+
+  const token = (req.headers.authorization || '').replace('Bearer ', '')
+  const allowed = await checkRateLimit(token)
+  if (!allowed) return res.status(429).json({ error: 'Hiciste muchas búsquedas seguidas. Probá de nuevo en un rato.' })
+
+  const body = req.body || {}
+  const prompt = String(body.prompt || '').trim().slice(0, 500)
+  if (prompt.length < 3) return res.status(400).json({ error: 'Escribí o decí qué tenés ganas de ver o leer.' })
+
+  const excludeTeca = body.excludeTeca !== false
+  const seen = Array.isArray(body.seen) ? body.seen.slice(0, 180) : []
+  const saved = Array.isArray(body.saved) ? body.saved.slice(0, 80) : []
+  const favs = Array.isArray(body.favs) ? body.favs.slice(0, 20) : []
+  const prevShown = Array.isArray(body.exclude) ? body.exclude.slice(0, 30) : []
+  const refine = String(body.refine || '').trim()
+
+  const refineLine = refine === 'newest'
+    ? 'PRIORIDAD: títulos muy recientes (2023 a 2026).'
+    : refine === 'netflix'
+      ? 'PRIORIDAD: títulos que suelen estar en Netflix Argentina.'
+      : refine === 'alt'
+        ? 'Dame opciones completamente distintas a las anteriores.'
+        : refine ? `Ajuste del usuario: ${refine}` : ''
+
+  const systemPrompt = [
+    'Sos el curador cultural de teca (app argentina de libros, películas y series). Hablás en castellano rioplatense cálido y conciso.',
+    'Devolvé SIEMPRE un JSON válido con el formato: {"items":[{"kind":"movie"|"show"|"book","title":"título en español o conocido en Argentina","original_title":"título original si difiere","creator":"director o autor","year":2024,"reason":"1 sola frase corta (máx 115 caracteres), cálida y sin spoilers de por qué encaja"}]}.',
+    'Devolvé exactamente 8 opciones reales que existan (NUNCA inventes títulos).',
+    'Si el usuario pide pelis, devolvé solo "movie". Si pide series, solo "show". Si pide libros, solo "book". Si no aclara, podés mezclar.',
+    excludeTeca && seen.length ? `NO recomiendes ninguno de estos títulos que la persona ya vio/leyó: ${seen.join('; ')}.` : '',
+    prevShown.length ? `NO repitas estas opciones ya mostradas: ${prevShown.join('; ')}.` : '',
+    favs.length ? `Referencia de gusto de la persona (sus favoritos): ${favs.join('; ')}.` : '',
+    refineLine,
+  ].filter(Boolean).join('\n')
+
+  try {
+    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite'
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
+    const gRes = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.75,
+          maxOutputTokens: 1000,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      }),
+    })
+
+    if (!gRes.ok) {
+      const errTxt = await gRes.text().catch(() => '')
+      console.error('Gemini error', gRes.status, errTxt.slice(0, 300))
+      return res.status(502).json({ error: 'No pudimos consultar a la IA ahora. Probá de nuevo.' })
+    }
+
+    const gJson = await gRes.json()
+    const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
+    let parsed = {}
+    try { parsed = JSON.parse(rawText) } catch {
+      const m = rawText.match(/\{[\s\S]*\}/)
+      parsed = m ? JSON.parse(m[0]) : {}
+    }
+
+    const candidates = Array.isArray(parsed.items) ? parsed.items.slice(0, 9) : []
+    const tmdbKey = process.env.TMDB_KEY
+    const playing = tmdbKey ? await nowPlaying(tmdbKey).catch(() => new Set()) : new Set()
+
+    const seenSet = new Set(seen.map((t) => norm(String(t).replace(/\s*\(\d{4}\)$/, ''))))
+    const savedSet = new Set(saved.map((t) => norm(String(t))))
+    const prevSet = new Set(prevShown.map((t) => norm(String(t))))
+
+    const verified = (await Promise.all(candidates.map(async (c) => {
+      if (!c?.title) return null
+      if (c.kind === 'book') return verifyBook(c)
+      if (!tmdbKey) {
+        return { kind: c.kind === 'show' ? 'show' : 'movie', title: c.title, creator: c.creator || '', year: c.year || null, cover_url: null, genres: [], providers: { flatrate: [], rent: [] }, reason: c.reason || '' }
+      }
+      return verifyMovieOrShow(c, tmdbKey, playing)
+    }))).filter(Boolean)
+
+    // Filtro final en código para garantizar 0 duplicados y exclusión real de tu teca
+    const uniq = new Set()
+    const out = []
+    for (const it of verified) {
+      const k = `${it.kind}|${norm(it.title)}`
+      if (uniq.has(k)) continue
+      if (prevSet.has(norm(it.title))) continue
+      const inTeca = seenSet.has(norm(it.title)) || (it.original_title && seenSet.has(norm(it.original_title)))
+      if (excludeTeca && inTeca) continue
+      uniq.add(k)
+      const isSaved = savedSet.has(norm(it.title)) || (it.original_title && savedSet.has(norm(it.original_title)))
+      if (refine === 'netflix' && it.kind !== 'book' && !(it.providers?.flatrate || []).some((p) => p.name === 'Netflix')) {
+        // si pidió solo Netflix y TMDB confirma que no está, lo dejamos para el final
+        it._deprioritize = true
+      }
+      out.push({ ...it, in_teca: !!inTeca, is_saved: !!isSaved })
+    }
+
+    out.sort((a, b) => (!!a._deprioritize - !!b._deprioritize) || (!!b.is_saved - !!a.is_saved))
+    const finalItems = out.slice(0, 6).map(({ _deprioritize, ...x }) => x)
+    return res.status(200).json({ items: finalItems })
+  } catch (e) {
+    console.error('IA handler error', e)
+    return res.status(500).json({ error: 'Algo falló al buscar opciones. Probá de nuevo.' })
+  }
+}

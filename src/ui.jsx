@@ -32,6 +32,11 @@ const P = {
   prog: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" style={{ fill: 'currentColor' }} /></>,
   eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
   eyeOff: <><path d="M3 3l18 18" /><path d="M10.6 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 3.9M6.4 6.9C4 8.5 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.7 0 3.2-.5 4.5-1.2" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>,
+  spark: <path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4-6.4-2.1 6.4-2.1L12 2.5z" style={{ fill: 'currentColor', stroke: 'none' }} />,
+  mic: <><rect x="9" y="2.5" width="6" height="11.5" rx="3" /><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v4" /></>,
+  sliders: <><path d="M4 6h16M7 12h10M10 18h4" /></>,
+  sort: <><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" /></>,
+  arrowR: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
 }
 export function Icon({ n, s = 21, c = 'currentColor', w = 1.9 }) {
   return <svg aria-hidden="true" width={s} height={s} viewBox="0 0 24 24" style={{ fill: 'none', stroke: c, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round', flex: 'none' }}>{P[n]}</svg>
@@ -247,8 +252,10 @@ export function Back({ title, onBack, right }) {
   )
 }
 
-export function Nav({ tab, go, onAdd, dots = {} }) {
-  const T = [['lib', 'Mi teca'], ['friends', 'Amigos'], ['clubs', 'Clubes'], ['rank', 'Ranking'], ['me', 'Perfil']]
+export function Nav({ tab, go, onAdd, dots = {}, buscador = false }) {
+  const T = buscador
+    ? [['lib', 'Mi teca'], ['search', 'Buscar'], ['friends', 'Conecta'], ['clubs', 'Clubes'], ['me', 'Perfil']]
+    : [['lib', 'Mi teca'], ['friends', 'Amigos'], ['clubs', 'Clubes'], ['rank', 'Ranking'], ['me', 'Perfil']]
   return (<>
     <div className="fade" />
     <nav className="nav">

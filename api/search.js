@@ -1,8 +1,14 @@
 // Búsqueda de pelis y series del lado del servidor (Vercel).
 // Si hay TMDB_KEY configurada usa TMDB; si no, usa el catálogo público de iTunes (Argentina).
-// Con ?tipo=libros busca libros (Google Books + Open Library, ver abajo) en vez de pelis y series.
+// Con ?tipo=libros busca libros; ?tipo=donde trae plataformas AR; ?tipo=descubrir catálogo TMDB; ?tipo=ia Preguntale a teca (Gemini).
+import { handleDonde, handleDescubrir, handleIa } from './_buscador-ia.js'
+
 export default async function handler(req, res) {
-  if (req.query?.tipo === 'libros') return libros(req, res)
+  const tipo = req.query?.tipo
+  if (tipo === 'libros') return libros(req, res)
+  if (tipo === 'donde') return handleDonde(req, res, nowPlaying)
+  if (tipo === 'descubrir') return handleDescubrir(req, res)
+  if (tipo === 'ia') return handleIa(req, res, nowPlaying)
   const { type = 'movie', q = '', year = '' } = req.query
   const term = String(q).trim()
   const yr = parseInt(year) || null

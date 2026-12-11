@@ -9,6 +9,9 @@ import { AddSheet } from './screens/Add.jsx'
 import { Detail } from './screens/Detail.jsx'
 import { Friends, FriendTeca, Notifications, AmigosLista } from './screens/Friends.jsx'
 import { Ranking } from './screens/Ranking.jsx'
+import { Search } from './screens/Search.jsx'
+import { RankingCoach, RANKING_COACH_SEEN, BuscadorVentana, BUSCADOR_VENTANA_SEEN } from './screens/BuscadorTour.jsx'
+import { buscadorActivo } from './flags.js'
 import { NEWS_KEY, Tutorial, InstallSheet, isStandalone } from './screens/Tutorial.jsx'
 import { AdminApp } from './screens/Admin.jsx'
 import { PushPrompt, shouldAskPush } from './screens/PushPrompt.jsx'
@@ -83,7 +86,7 @@ export default function App() {
   const [suspendidas, setSuspendidas] = useState([])
   const [saved, setSaved] = useState([])
   const [pend, setPend] = useState([])
-  const [stack, setStack] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t === 'news' ? [{ s: 'friends' }, { s: 'news' }] : [{ s: ['friends', 'rank', 'me', 'clubs'].includes(t) ? t : 'lib' }] })
+  const [stack, setStack] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t === 'news' ? [{ s: 'friends' }, { s: 'news' }] : [{ s: ['friends', 'rank', 'me', 'clubs', 'search'].includes(t) ? t : 'lib' }] })
   const [sheet, setSheet] = useState(null)
   const [toast, setToast] = useState('')
   const [teca, setTeca] = useState('book')
@@ -360,6 +363,24 @@ export default function App() {
   const guardSeen = useCallback(() => markSeen(GUARD_NOVEDAD_SEEN), [markSeen])
   const guardVer = useCallback(() => { setGuardV(false); guardSeen(); tab('me') }, [guardSeen, tab])
   const guardLater = useCallback(() => { setGuardV(false); guardSeen() }, [guardSeen])
+  // Buscador + Ranking en Conecta (según BUSCADOR_MODE en src/flags.js)
+  const canBuscador = buscadorActivo(profile)
+  const [rankCoachV, setRankCoachV] = useState(false)
+  const rankCoachOk = canBuscador && !!profile && !seenNow.includes(RANKING_COACH_SEEN) && stack.length === 1 && stack[0].s === 'friends' && !tour && !giftTour && !sheet && !askPush
+  useEffect(() => {
+    if (!rankCoachOk || rankCoachV) return
+    const t = setTimeout(() => setRankCoachV(true), 500)
+    return () => clearTimeout(t)
+  }, [rankCoachOk, rankCoachV])
+  const rankCoachSeen = useCallback(() => { setRankCoachV(false); markSeen(RANKING_COACH_SEEN) }, [markSeen])
+  const [buscV, setBuscV] = useState(false)
+  const buscVOk = canBuscador && !navV && !navOk && !desafioV && !desafioVOk && !ventana && !ventanaOk && !fechasV && !fechasOk && !guardV && !guardOk && !!profile && !isNew(profile) && !seenNow.includes(BUSCADOR_VENTANA_SEEN) && !tourPending && stack.length === 1 && stack[0].s === 'lib' && !tour && !giftTour && !giftPending && !sheet && !askPush && !showEstante
+  useEffect(() => {
+    if (!buscVOk || buscV) return
+    const t = setTimeout(() => { if (!sessionStorage.getItem('teca.tutoSesion')) { sessionStorage.setItem('teca.tutoSesion', '1'); setBuscV(true) } }, 2200)
+    return () => clearTimeout(t)
+  }, [buscVOk, buscV])
+  const buscVSeen = useCallback(() => { setBuscV(false); markSeen(BUSCADOR_VENTANA_SEEN) }, [markSeen])
   // Punto de Novedades: algo sin ver. Lo visto lo guarda la base (profiles.novedades_vistas); cuentas sin ese dato usan el alta.
   // Si la columna no está en la base todavía, queda el respaldo del navegador (teca.novvistas.<uid>)
   const lastSeen = Math.max(new Date(profile?.novedades_vistas || profile?.created_at || 0).getTime(), Number(uid ? localStorage.getItem(`teca.novvistas.${uid}`) || 0 : 0))
@@ -376,7 +397,7 @@ export default function App() {
   const conectaNuevo = feedNuevo || incoming.some(despuesDeConecta) || saveRewards.some(despuesDeConecta) || refs.some(despuesDeConecta) || avisos.some(despuesDeConecta)
 
   useEffect(() => { if (!pickedTeca.current && profile && items.length) { pickedTeca.current = true; setTeca(firstTeca(items, profile.default_teca)) } }, [items, profile])
-  const ctx = { marcos, setMarcos, uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, avisosTeca, setAvisosTeca, suspendidas, saved, setSaved, pend, setPend, coins, go, back, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
+  const ctx = { marcos, setMarcos, uid, session, profile, setProfile, items, setItems, friends, friendships, people, incoming, feed, blocks, avisosTeca, setAvisosTeca, suspendidas, saved, setSaved, pend, setPend, coins, go, back, canBack: stack.length > 1, tab, arrange, arrangeReq, clearArrange, say, reload: loadAll, reloadProfile: loadProfile, openSheet: setSheet, teca, setTeca, hasNews, startTour, decos, setDecos, setHideNav, setSpent, refs, saveRewards, avisos, desafio, setDesafio, loadDesafio, novedadesDesde: lastSeen }
 
   if (location.pathname === '/privacidad' || location.pathname === '/terminos') {
     const legal = location.pathname === '/terminos' ? <TermsBody /> : <PolicyBody />
@@ -395,7 +416,7 @@ export default function App() {
   if (profile.suspendida) return <div className="app"><Suspendida profile={profile} /></div>
 
   const screens = {
-    lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
+    lib: <Home ctx={ctx} />, search: <Search ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
     friend: <FriendTeca ctx={ctx} person={view.person} />, amigos: <AmigosLista ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />, bloqueados: <Bloqueados ctx={ctx} />,
     settings: <Settings ctx={ctx} />, privacy: <Privacy ctx={ctx} />, policy: <Policy ctx={ctx} />, terms: <Terms ctx={ctx} />, tecoins: <Tecoins ctx={ctx} />,
     install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} desde={view.desde} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />, desafio: <DesafioScreen ctx={ctx} />,
@@ -404,7 +425,7 @@ export default function App() {
   return (
     <div className="app">
       {screens[view.s] || screens.lib}
-      {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: conectaNuevo }} />}
+      {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: conectaNuevo }} buscador={canBuscador} />}
       {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} fromPend={sheet.fromPend} origen={sheet.origen} onClose={() => setSheet(null)} />}
       {sheet?.t === 'detail' && <Detail ctx={ctx} it={sheet.it} list={sheet.list} onClose={() => setSheet(null)} />}
       {sheet?.t === 'install' && <InstallSheet onClose={() => setSheet(null)} />}
@@ -420,6 +441,8 @@ export default function App() {
       {resultadoOk && <DesafioCompleto ctx={ctx} final onClose={() => markSeen(desafioFinKey(desafio))} />}
       {showEstante && <EstanteCoach ctx={ctx} onDone={estanteSeen} />}
       {marcosV && marcosOk && <MarcosCoach ctx={ctx} onLater={marcosSeen} onVer={() => { marcosSeen(); window.dispatchEvent(new Event('teca:marcos')) }} />}
+      {rankCoachV && rankCoachOk && <RankingCoach onDone={rankCoachSeen} onVer={() => { rankCoachSeen(); go('rank') }} />}
+      {buscV && buscVOk && <BuscadorVentana onLater={buscVSeen} onGo={() => { buscVSeen(); tab('search') }} />}
       {navV && navOk && <NavidadVentana onLater={navSeen} onGo={() => { navSeen(); sessionStorage.setItem('teca.irNavidad', '1'); arrange() }} />}
       {aperturaAd && <AperturaAd ad={aperturaAd} onDone={() => setAperturaAd(null)} />}
       {askPush && !tour && !sheet && !giftTour && <PushPrompt uid={uid} say={say} onClose={() => setAskPush(false)} />}

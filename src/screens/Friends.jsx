@@ -1,4 +1,4 @@
-import { BIO_ON } from '../flags.js'
+import { BIO_ON, buscadorActivo } from '../flags.js'
 import { YearChips, countsText, inYear, yearOf } from '../years.jsx'
 import { BrowseBar, ListView, useBrowse, firstTeca } from '../browse.jsx'
 import { useEffect, useState } from 'react'
@@ -191,9 +191,15 @@ export function Friends({ ctx }) {
   // Lo nuevo se marca contra lo visto antes de entrar; al entrar ya queda visto y se apaga el punto de la barra
   const [lastSeen] = useState(() => Number(localStorage.getItem('teca.feedseen') || 0))
   useEffect(() => { localStorage.setItem('teca.feedseen', Date.now()); window.dispatchEvent(new Event('teca-feedseen')) }, [])
+  const conBuscador = buscadorActivo(ctx.profile)
+  const rankBtn = conBuscador ? (
+    <button id="rank-header-btn" className="iconbtn" aria-label="Ranking" onClick={() => ctx.go('rank')}>
+      <Icon n="rank" s={19} />
+    </button>
+  ) : null
   return (
     <div>
-      <TopBar title="Conecta" ctx={ctx} coins={false} />
+      <TopBar title="Conecta" ctx={ctx} coins={false} extra={rankBtn} />
       <DesafioCard ctx={ctx} />
       <div className="pad" style={{ paddingTop: ctx.desafio ? 24 : 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -364,7 +370,7 @@ export function Notifications({ ctx }) {
   // Una sola lista, de lo más nuevo a lo más viejo, sin importar el tipo (avisos, referidos, guardados)
   const filas = [
     ...(ctx.avisos || []).map((a) => ({ fecha: a.created_at, el: (
-      <button key={'a' + a.id} className="listrow" onClick={() => ctx.tab(destinoAviso(a.url))} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
+      <button key={'a' + a.id} className="listrow" onClick={() => { const d = destinoAviso(a.url); if (d === 'rank' && buscadorActivo(ctx.profile)) ctx.go('rank'); else ctx.tab(d) }} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: sinVer(a) ? 'var(--liml)' : '#fff', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>
         <span style={{ flex: 'none', width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 20, background: a.tipo === 'sube' ? 'var(--lim)' : 'var(--cell)' }}>{a.tipo === 'sube' ? '🏆' : a.tipo === 'pendiente' ? '🎬' : '👀'}</span>
         <div style={{ flex: 1, fontWeight: 300, fontSize: 14 }}><b style={{ fontWeight: 800 }}>{a.title}</b><div style={{ marginTop: 2 }}>{a.body}</div><div className="light" style={{ marginTop: 4 }}>{timeAgo(a.created_at)}</div></div>
       </button>) })),
