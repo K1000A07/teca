@@ -97,14 +97,16 @@ function HorizontalRow({ title, items, mode = 'rating', meta, onOpen, estados })
                   </span>
                 )}
               </div>
-              <div className="clamp" style={{ WebkitLineClamp: 2, fontWeight: 800, fontSize: 12.5, lineHeight: 1.18, marginTop: 6, width: '100%' }}>{it.title}</div>
-              <div style={{ fontSize: 11, color: 'var(--gris)', fontWeight: 600, marginTop: 3, display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
+              <div style={{ height: 30, marginTop: 6, width: '100%', overflow: 'hidden' }}>
+                <div className="clamp" style={{ WebkitLineClamp: 2, fontWeight: 800, fontSize: 12.5, lineHeight: '15px' }}>{it.title}</div>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--gris)', fontWeight: 600, marginTop: 4, height: 18, display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
                 {mode === 'friend' && fs ? (
                   <><Avatar p={fs} s={16} plain /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fs.name}{fs.stars ? ` · ${fmtStars(fs.stars)}` : ''}</span></>
                 ) : mode === 'year' ? (
-                  <span>{it.avg_stars ? `${fmtStars(it.avg_stars)} · ` : ''}{it.year || ''}</span>
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[it.year, it.avg_stars ? fmtStars(it.avg_stars) : null].filter(Boolean).join(' · ')}</span>
                 ) : (
-                  <span>{it.avg_stars ? `${fmtStars(it.avg_stars)}${it.teca_count ? ` (${it.teca_count})` : ''}` : (it.teca_count ? `${it.teca_count} en teca` : (it.year || KINDS[it.kind]?.label))}</span>
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.avg_stars ? fmtStars(it.avg_stars) : (it.year || KINDS[it.kind]?.label)}</span>
                 )}
               </div>
             </button>
