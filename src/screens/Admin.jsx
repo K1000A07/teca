@@ -282,23 +282,42 @@ function OriginDonut({ users }) {
   )
 }
 
+// Títulos por día: total arriba de cada barra y selector Números / % (en % cada día es su parte de los 14 días)
 function DayBars({ items }) {
+  const [modo, setModo] = useState(() => { try { return sessionStorage.getItem('teca.adminDias') || 'n' } catch { return 'n' } })
+  const pick = (m) => { setModo(m); try { sessionStorage.setItem('teca.adminDias', m) } catch {} }
   const days = [...Array(14)].map((_, i) => { const d = new Date(Date.now() - (13 - i) * DAY); d.setHours(0, 0, 0, 0); return d })
-  const counts = days.map((d) => items.filter((it) => { const t = new Date(it.created_at); return t >= d && t < new Date(d.getTime() + DAY) }).length)
-  const max = Math.max(1, ...counts)
-  const k = { book: 0, movie: 0, show: 0 }; items.forEach((it) => { if (new Date(it.created_at) >= days[0] && k[it.kind] !== undefined) k[it.kind]++ })
-  const t = k.book + k.movie + k.show || 1
+  const per = days.map((d) => { const end = d.getTime() + DAY; const r = { n: 0, book: 0, movie: 0, show: 0 }; items.forEach((it) => { const t = new Date(it.created_at).getTime(); if (t >= d.getTime() && t < end) { r.n++; if (r[it.kind] !== undefined) r[it.kind]++ } }); return r })
+  const max = Math.max(1, ...per.map((r) => r.n))
+  const tot = per.reduce((a, r) => a + r.n, 0)
+  const k = per.reduce((a, r) => ({ book: a.book + r.book, movie: a.movie + r.movie, show: a.show + r.show }), { book: 0, movie: 0, show: 0 })
+  const tk = k.book + k.movie + k.show
+  const pct = (x, t) => (t ? Math.round((x / t) * 100) : 0)
+  const pctMode = modo === 'p'
+  const chip = (m, l) => <button type="button" onClick={() => pick(m)} aria-pressed={modo === m} style={{ border: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 800, fontSize: 11.5, padding: '4px 10px', borderRadius: 99, background: modo === m ? 'var(--ink)' : 'transparent', color: modo === m ? 'var(--lim)' : 'var(--ink)' }}>{l}</button>
   return (
     <section className="adm-card">
-      <div className="between"><h2 style={H2}>Títulos por día</h2><span className="adm-tape" style={{ background: 'var(--cel)' }}>14 DÍAS</span></div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 116, marginTop: 14 }}>
-        {counts.map((c, i) => <div key={i} title={`${days[i].toLocaleDateString('es-AR')}: ${c}`} style={{ flex: 1, height: `${Math.max(3, (c / max) * 100)}%`, background: i === 13 ? 'var(--lim)' : 'var(--cel)', borderRadius: '5px 5px 2px 2px', boxShadow: i === 13 ? 'inset 0 0 0 1.5px var(--ink)' : 'none' }} />)}
+      <div className="between" style={{ gap: 8 }}>
+        <h2 style={H2}>Títulos por día</h2>
+        <div className="row" style={{ gap: 8 }}>
+          <span role="group" aria-label="Ver en números o porcentaje" style={{ display: 'inline-flex', padding: 2, borderRadius: 99, boxShadow: 'inset 0 0 0 1.5px var(--ink)' }}>{chip('n', 'N°')}{chip('p', '%')}</span>
+          <span className="adm-tape" style={{ background: 'var(--cel)' }}>14 DÍAS</span>
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 132, marginTop: 14 }}>
+        {per.map((r, i) => (
+          <div key={i} title={`${days[i].toLocaleDateString('es-AR')}: ${r.n} ${r.n === 1 ? 'título' : 'títulos'} · ${r.book} libros · ${r.movie} pelis · ${r.show} series${tot ? ` · ${pct(r.n, tot)}% de los 14 días` : ''}`} style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 3 }}>
+            <span style={{ fontWeight: 800, fontSize: 10, lineHeight: 1, whiteSpace: 'nowrap', letterSpacing: '-0.02em' }}>{pctMode ? `${pct(r.n, tot)}%` : r.n}</span>
+            <div style={{ width: '100%', height: `${Math.max(3, (r.n / max) * 84)}%`, background: i === 13 ? 'var(--lim)' : 'var(--cel)', borderRadius: '5px 5px 2px 2px', boxShadow: i === 13 ? 'inset 0 0 0 1.5px var(--ink)' : 'none' }} />
+          </div>
+        ))}
       </div>
       <div className="between" style={{ fontSize: 11, fontWeight: 300, marginTop: 6 }}><span>{days[0].getDate()}/{days[0].getMonth() + 1}</span><span>Hoy</span></div>
       <div className="row" style={{ gap: 12, fontSize: 12.5, marginTop: 10, flexWrap: 'wrap' }}>
-        <span><b>{Math.round((k.book / t) * 100)}%</b> <span style={{ fontWeight: 300 }}>libros</span></span>
-        <span><b>{Math.round((k.movie / t) * 100)}%</b> <span style={{ fontWeight: 300 }}>pelis</span></span>
-        <span><b>{Math.round((k.show / t) * 100)}%</b> <span style={{ fontWeight: 300 }}>series</span></span>
+        <span><b>{tot}</b> <span style={{ fontWeight: 300 }}>en total</span></span>
+        <span><b>{pctMode ? `${pct(k.book, tk)}%` : k.book}</b> <span style={{ fontWeight: 300 }}>libros</span></span>
+        <span><b>{pctMode ? `${pct(k.movie, tk)}%` : k.movie}</b> <span style={{ fontWeight: 300 }}>pelis</span></span>
+        <span><b>{pctMode ? `${pct(k.show, tk)}%` : k.show}</b> <span style={{ fontWeight: 300 }}>series</span></span>
       </div>
     </section>
   )
@@ -369,7 +388,7 @@ export function AdminApp({ session, profile, say }) {
     // Conteos sin tope: total exacto y todos los títulos de los últimos 14 días (los 500 de arriba son solo para las listas)
     sb.from('items').select('id', { count: 'exact', head: true }).then(({ count }) => setTotalItems(count ?? null))
     const since = new Date(Date.now() - 15 * DAY).toISOString()
-    fetchAllRows((a, b) => sb.from('items').select('id,created_at').gte('created_at', since).order('created_at', { ascending: false }).order('id').range(a, b)).then(setRecent)
+    fetchAllRows((a, b) => sb.from('items').select('id,created_at,kind').gte('created_at', since).order('created_at', { ascending: false }).order('id').range(a, b)).then(setRecent)
   }, [access])
   // Mensajes sin leer: punto en el menú y bloque de Pendientes en el resumen
   useEffect(() => {
