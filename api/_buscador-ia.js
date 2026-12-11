@@ -278,27 +278,41 @@ export async function handleIa(req, res, nowPlaying) {
   ].filter(Boolean).join('\n')
 
   try {
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite'
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
-    const gRes = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.75,
-          maxOutputTokens: 1000,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      }),
+    const models = [...new Set([process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'])]
+    const payload = JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.75,
+        maxOutputTokens: 1000,
+      },
     })
 
-    if (!gRes.ok) {
+    let gRes = null
+    let lastStatus = 0
+    let lastMsg = ''
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+      gRes = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      })
+      if (gRes.ok) break
+      lastStatus = gRes.status
       const errTxt = await gRes.text().catch(() => '')
-      console.error('Gemini error', gRes.status, errTxt.slice(0, 300))
-      return res.status(502).json({ error: 'No pudimos consultar a la IA ahora. Probá de nuevo.' })
+      try { lastMsg = JSON.parse(errTxt)?.error?.message || errTxt } catch { lastMsg = errTxt }
+      console.error('Gemini error', model, lastStatus, lastMsg.slice(0, 300))
+      // Solo probamos el modelo siguiente si fue problema del modelo o cuota/saturación
+      if (![404, 429, 500, 503].includes(lastStatus)) break
+    }
+
+    if (!gRes || !gRes.ok) {
+      const detail = String(lastMsg || '').replace(/AIza[0-9A-Za-z_-]+/g, '[key]').slice(0, 140)
+      return res.status(502).json({
+        error: `No pudimos consultar a la IA (${lastStatus}${detail ? `: ${detail}` : ''})`,
+      })
     }
 
     const gJson = await gRes.json()

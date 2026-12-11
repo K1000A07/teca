@@ -591,18 +591,25 @@ export function Search({ ctx }) {
             </div>
           ) : (
             <div style={{ marginTop: 16 }}>
-              <div className="between" style={{ marginBottom: 10 }}>
-                <span style={{ fontWeight: 800, fontSize: 14 }}>{aiResults.length} opciones para vos</span>
-                <button
-                  className={`chip ${aiExcludeTeca ? 'lim' : ''}`}
-                  style={{ padding: '5px 10px', fontSize: 11.5 }}
-                  onClick={() => { const next = !aiExcludeTeca; setAiExcludeTeca(next); runAi(aiActiveQ, aiRefine, next) }}
-                >
-                  {aiExcludeTeca ? '✓ Sin las de tu teca' : 'Incluyendo tu teca'}
-                </button>
-              </div>
+              {(!aiError || aiResults.length > 0) && (
+                <div className="between" style={{ marginBottom: 10 }}>
+                  <span style={{ fontWeight: 800, fontSize: 14 }}>{aiResults.length} opciones para vos</span>
+                  <button
+                    className={`chip ${aiExcludeTeca ? 'lim' : ''}`}
+                    style={{ padding: '5px 10px', fontSize: 11.5 }}
+                    onClick={() => { const next = !aiExcludeTeca; setAiExcludeTeca(next); runAi(aiActiveQ, aiRefine, next) }}
+                  >
+                    {aiExcludeTeca ? '✓ Sin las de tu teca' : 'Incluyendo tu teca'}
+                  </button>
+                </div>
+              )}
 
-              {aiError && <div style={{ padding: 14, borderRadius: 16, background: 'var(--cell)', fontSize: 13.5 }}>{aiError}</div>}
+              {aiError && (
+                <div style={{ padding: 14, borderRadius: 16, background: 'var(--cell)', fontSize: 13.5 }}>
+                  <div>{aiError}</div>
+                  <button className="chip lim" style={{ marginTop: 10, padding: '6px 12px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, aiRefine)}>Probar de nuevo</button>
+                </div>
+              )}
 
               <div className="stack" style={{ gap: 12 }}>
                 {aiResults.map((it, idx) => {
@@ -642,11 +649,13 @@ export function Search({ ctx }) {
                 })}
               </div>
 
-              <div className="row" style={{ gap: 6, overflowX: 'auto', marginTop: 14, paddingBottom: 4, scrollbarWidth: 'none' }}>
-                <button className={`chip ${aiRefine === 'newest' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'newest')}>Más nuevas</button>
-                <button className={`chip ${aiRefine === 'netflix' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'netflix')}>En Netflix</button>
-                <button className="chip" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'alt')}>Dame otras</button>
-              </div>
+              {aiResults.length > 0 && (
+                <div className="row" style={{ gap: 6, overflowX: 'auto', marginTop: 14, paddingBottom: 4, scrollbarWidth: 'none' }}>
+                  <button className={`chip ${aiRefine === 'newest' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'newest')}>Más nuevas</button>
+                  <button className={`chip ${aiRefine === 'netflix' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'netflix')}>En Netflix</button>
+                  <button className="chip" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'alt')}>Dame otras</button>
+                </div>
+              )}
             </div>
           )}
         </div>
