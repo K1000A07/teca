@@ -237,8 +237,8 @@ export async function handleIa(req, res, nowPlaying) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Usá POST' })
   res.setHeader('Cache-Control', 'no-store')
 
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) return res.status(503).json({ error: 'Falta cargar GEMINI_API_KEY en Vercel' })
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GEMINI_KEY || process.env.GOOGLE_AI_KEY
+  if (!apiKey) return res.status(503).json({ error: 'Falta activar GEMINI_API_KEY en Vercel (tildá Preview y hacé Redeploy)' })
 
   const token = (req.headers.authorization || '').replace('Bearer ', '')
   const allowed = await checkRateLimit(token)

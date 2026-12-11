@@ -82,14 +82,14 @@ function HorizontalRow({ title, items, mode = 'rating', meta, onOpen, estados })
         <h2 className="h" style={{ fontSize: 18 }}>{title}</h2>
         {meta && <span className="light" style={{ fontSize: 10 }}>{meta}</span>}
       </div>
-      <div style={{ display: 'flex', gap: 11, overflowX: 'auto', padding: '2px 20px 6px', scrollbarWidth: 'none' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 11, overflowX: 'auto', padding: '2px 20px 6px', scrollbarWidth: 'none' }}>
         {items.map((it, idx) => {
           const ya = estados.terminado(it)
           const guard = !ya && estados.tengo(it)
           const fs = it.friend_sample
           return (
-            <button key={`${it.kind}-${it.title}-${idx}`} onClick={() => onOpen(it)} style={{ width: 104, flex: 'none', border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit' }}>
-              <div style={{ position: 'relative' }}>
+            <button key={`${it.kind}-${it.title}-${idx}`} onClick={() => onOpen(it)} style={{ width: 104, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', border: 0, background: 'none', padding: 0, textAlign: 'left', color: 'inherit' }}>
+              <div style={{ position: 'relative', width: 104 }}>
                 <Cover it={it} w={104} />
                 {(ya || guard) && (
                   <span style={{ position: 'absolute', top: 6, right: 6, background: 'var(--lim)', color: 'var(--ink)', boxShadow: 'inset 0 0 0 1.2px var(--ink)', borderRadius: 99, padding: '2px 6px', fontSize: 9.5, fontWeight: 800 }}>
@@ -97,14 +97,14 @@ function HorizontalRow({ title, items, mode = 'rating', meta, onOpen, estados })
                   </span>
                 )}
               </div>
-              <div className="clamp" style={{ WebkitLineClamp: 2, fontWeight: 800, fontSize: 12.5, lineHeight: 1.18, marginTop: 6 }}>{it.title}</div>
-              <div style={{ fontSize: 11, color: 'var(--gris)', fontWeight: 600, marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div className="clamp" style={{ WebkitLineClamp: 2, fontWeight: 800, fontSize: 12.5, lineHeight: 1.18, marginTop: 6, width: '100%' }}>{it.title}</div>
+              <div style={{ fontSize: 11, color: 'var(--gris)', fontWeight: 600, marginTop: 3, display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
                 {mode === 'friend' && fs ? (
                   <><Avatar p={fs} s={16} plain /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fs.name}{fs.stars ? ` · ${fmtStars(fs.stars)}` : ''}</span></>
                 ) : mode === 'year' ? (
-                  <span>{it.year || ''}{it.avg_stars ? ` · ${fmtStars(it.avg_stars)}` : ''}</span>
+                  <span>{it.avg_stars ? `${fmtStars(it.avg_stars)} · ` : ''}{it.year || ''}</span>
                 ) : (
-                  <span>{it.avg_stars ? fmtStars(it.avg_stars) : (it.year || KINDS[it.kind]?.label)}{it.teca_count ? ` · ${it.teca_count}` : ''}</span>
+                  <span>{it.avg_stars ? `${fmtStars(it.avg_stars)}${it.teca_count ? ` (${it.teca_count})` : ''}` : (it.teca_count ? `${it.teca_count} en teca` : (it.year || KINDS[it.kind]?.label))}</span>
                 )}
               </div>
             </button>
@@ -514,8 +514,9 @@ export function Search({ ctx }) {
 
   // Filas horizontales organizadas para el modo clásico (portada y filtros)
   const rows = useMemo(() => {
-    const friendsList = tecaCat.filter((x) => x.friends_count > 0)
-    const popularList = [...tecaCat].sort((a, b) => b.teca_count - a.teca_count)
+    const friendsList = [...tecaCat.filter((x) => x.friends_count > 0)]
+      .sort((a, b) => new Date(b.last_added_at || 0) - new Date(a.last_added_at || 0))
+    const popularList = [...tecaCat].sort((a, b) => b.teca_count - a.teca_count || (b.avg_stars || 0) - (a.avg_stars || 0))
     const newestList = [...tecaCat].sort((a, b) => (b.year || 0) - (a.year || 0) || (b.avg_stars || 0) - (a.avg_stars || 0))
     const byKind = (k) => tecaCat.filter((x) => x.kind === k)
     return { friendsList, popularList, newestList, movies: byKind('movie'), books: byKind('book'), shows: byKind('show') }
@@ -693,18 +694,15 @@ export function Search({ ctx }) {
         ))}
       </div>
 
-      {/* Fila Filtros / Ordenar / Accesos rápidos */}
+      {/* Fila limpia: solo Filtros y Ordenar */}
       {tipo !== 'people' && (
-        <div className="row" style={{ gap: 6, padding: '8px 20px 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
-          <button className={`chip ${activeFilters > 0 ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => setSheet('filters')}>
+        <div className="row" style={{ gap: 8, padding: '8px 20px 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
+          <button className={`chip ${activeFilters > 0 ? 'lim' : ''}`} style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={() => setSheet('filters')}>
             <Icon n="sliders" s={13} /> Filtros{activeFilters > 0 ? ` (${activeFilters})` : ''}
           </button>
-          <button className={`chip ${sort !== 'popular' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => setSheet('sort')}>
+          <button className={`chip ${sort !== 'popular' ? 'lim' : ''}`} style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={() => setSheet('sort')}>
             <Icon n="sort" s={13} /> {SORT_SHORT[sort]}
           </button>
-          <button className={`chip ${minStars === 4.8 ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12, boxShadow: minStars === 4.8 ? undefined : 'none', background: minStars === 4.8 ? 'var(--lim)' : 'var(--cell)' }} onClick={() => { setMinStars(minStars === 4.8 ? null : 4.8); if (minStars !== 4.8) setSort('rating') }}>★ 5</button>
-          <button className={`chip ${genre === 'amor' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12, boxShadow: genre === 'amor' ? undefined : 'none', background: genre === 'amor' ? 'var(--lim)' : 'var(--cell)' }} onClick={() => setGenre(genre === 'amor' ? null : 'amor')}>💘 Amor</button>
-          <button className={`chip ${onlyFriends ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12, boxShadow: onlyFriends ? undefined : 'none', background: onlyFriends ? 'var(--lim)' : 'var(--cell)' }} onClick={() => setOnlyFriends(!onlyFriends)}>Amigos</button>
         </div>
       )}
 
@@ -712,7 +710,7 @@ export function Search({ ctx }) {
       {activeFilters > 0 && tipo !== 'people' && (
         <div className="row pad" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           {genre && <button className="chip lim" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => setGenre(null)}>{GENRES.find((g) => g[0] === genre)?.[2] || genre} ×</button>}
-          {minStars && <button className="chip lim" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => setMinStars(null)}>★ {minStars === 4.8 ? '5' : '4,5+'} ×</button>}
+          {minStars && <button className="chip lim" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => setMinStars(null)}>★ {minStars === 4.8 ? '5' : `${String(minStars).replace('.', ',')}+`} ×</button>}
           {onlyFriends && <button className="chip lim" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => setOnlyFriends(false)}>Solo amigos ×</button>}
           <button className="linkbtn" style={{ fontSize: 11.5, color: 'var(--gris)' }} onClick={clearFilters}>Limpiar</button>
         </div>
@@ -861,9 +859,10 @@ export function Search({ ctx }) {
             ))}
           </div>
           <div className="light" style={{ marginTop: 18, marginBottom: 8 }}>Estrellas en teca</div>
-          <div className="row" style={{ gap: 8 }}>
-            <button className={`chip ${minStars === 4.8 ? 'lim' : ''}`} onClick={() => setMinStars(minStars === 4.8 ? null : 4.8)}>★ 5 estrellas</button>
-            <button className={`chip ${minStars === 4.5 ? 'lim' : ''}`} onClick={() => setMinStars(minStars === 4.5 ? null : 4.5)}>★ 4,5 o más</button>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            {[[4.8, '★ 5'], [4.5, '★ 4,5+'], [4, '★ 4+'], [3, '★ 3+']].map(([val, lbl]) => (
+              <button key={val} className={`chip ${minStars === val ? 'lim' : ''}`} style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={() => setMinStars(minStars === val ? null : val)}>{lbl}</button>
+            ))}
           </div>
           <div className="between" onClick={() => setOnlyFriends(!onlyFriends)} style={{ marginTop: 16, padding: '12px 14px', borderRadius: 16, background: 'var(--cell)', cursor: 'pointer' }}>
             <div>
