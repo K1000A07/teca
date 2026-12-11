@@ -233,6 +233,44 @@ async function verifyBook(cand) {
   }
 }
 
+let geminiModelCache = { at: 0, list: [], winner: null }
+
+async function getGeminiModels(apiKey) {
+  if (process.env.GEMINI_MODEL) return [process.env.GEMINI_MODEL.replace(/^models\//, '')]
+  const fresh = Date.now() - geminiModelCache.at < 6 * 3600e3
+  if (fresh && geminiModelCache.winner) {
+    return [geminiModelCache.winner, ...geminiModelCache.list.filter((m) => m !== geminiModelCache.winner)].slice(0, 4)
+  }
+  if (fresh && geminiModelCache.list.length) return geminiModelCache.list.slice(0, 4)
+
+  const fallback = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest']
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`)
+    if (!r.ok) return fallback
+    const j = await r.json()
+    const bad = /(embedding|imagen|veo|tts|audio|live|image|robotics|computer-use|deep-research|aqa|gemma|learnlm|lyria|exp|001$|1\.0|1\.5|2\.0)/i
+    const candidates = (j.models || [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, ''))
+      .filter((id) => /^gemini-/i.test(id) && /flash/i.test(id) && !bad.test(id))
+
+    const score = (id) => {
+      const isLite = /flash-lite/i.test(id) ? 1000 : 0
+      const isStable = !/preview/i.test(id) ? 20 : 0
+      const verMatch = id.match(/gemini-(\d+(?:\.\d+)?)/i)
+      const ver = verMatch ? parseFloat(verMatch[1]) * 10 : (/latest$/i.test(id) ? 34 : 0)
+      return isLite + isStable + ver
+    }
+
+    const sorted = [...new Set(candidates)].sort((a, b) => score(b) - score(a))
+    const list = sorted.length ? sorted : fallback
+    geminiModelCache = { at: Date.now(), list, winner: geminiModelCache.winner }
+    return list.slice(0, 4)
+  } catch {
+    return fallback
+  }
+}
+
 export async function handleIa(req, res, nowPlaying) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Usá POST' })
   res.setHeader('Cache-Control', 'no-store')
@@ -278,14 +316,14 @@ export async function handleIa(req, res, nowPlaying) {
   ].filter(Boolean).join('\n')
 
   try {
-    const models = [...new Set([process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'])]
+    const models = await getGeminiModels(apiKey)
     const payload = JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
         temperature: 0.75,
-        maxOutputTokens: 1000,
+        maxOutputTokens: 2048,
       },
     })
 
@@ -299,13 +337,12 @@ export async function handleIa(req, res, nowPlaying) {
         headers: { 'Content-Type': 'application/json' },
         body: payload,
       })
-      if (gRes.ok) break
+      if (gRes.ok) { geminiModelCache.winner = model; break }
       lastStatus = gRes.status
       const errTxt = await gRes.text().catch(() => '')
       try { lastMsg = JSON.parse(errTxt)?.error?.message || errTxt } catch { lastMsg = errTxt }
       console.error('Gemini error', model, lastStatus, lastMsg.slice(0, 300))
-      // Solo probamos el modelo siguiente si fue problema del modelo o cuota/saturación
-      if (![404, 429, 500, 503].includes(lastStatus)) break
+      if (![400, 404, 429, 500, 503].includes(lastStatus)) break
     }
 
     if (!gRes || !gRes.ok) {
@@ -316,7 +353,8 @@ export async function handleIa(req, res, nowPlaying) {
     }
 
     const gJson = await gRes.json()
-    const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
+    const parts = gJson?.candidates?.[0]?.content?.parts || []
+    const rawText = (parts.find((p) => !p.thought && p.text) || parts[parts.length - 1])?.text || '{}'
     let parsed = {}
     try { parsed = JSON.parse(rawText) } catch {
       const m = rawText.match(/\{[\s\S]*\}/)
