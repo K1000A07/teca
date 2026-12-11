@@ -58,10 +58,24 @@ async function itunesPoster(kind, title) {
   }
 }
 
+const getTmdbKey = () => (process.env.TMDB_KEY || process.env.TMDB_API_KEY || process.env.TMDB_TOKEN || process.env.TMDB_ACCESS_TOKEN || '').trim()
+
+async function tmdbJson(path, key) {
+  const isBearer = key.length > 45 || key.includes('.')
+  const url = isBearer
+    ? `https://api.themoviedb.org/3${path}`
+    : `https://api.themoviedb.org/3${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}`
+  const r = await fetch(url, isBearer ? { headers: { Authorization: `Bearer ${key}` } } : undefined)
+  if (!r.ok) return {}
+  return r.json().catch(() => ({}))
+}
+
 export async function handleDonde(req, res, nowPlaying) {
-  res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
-  const key = (process.env.TMDB_KEY || '').trim()
-  if (!key) return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] }, no_tmdb: true })
+  const key = getTmdbKey()
+  if (!key) {
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] }, no_tmdb: true })
+  }
 
   const kindParam = req.query.kind === 'show' || req.query.kind === 'tv' ? 'tv' : 'movie'
   let tmdbId = parseInt(req.query.id) || null
@@ -71,19 +85,22 @@ export async function handleDonde(req, res, nowPlaying) {
   try {
     if (!tmdbId && title) {
       const yParam = year ? (kindParam === 'movie' ? `&year=${year}` : `&first_air_date_year=${year}`) : ''
-      const s = await (await fetch(`https://api.themoviedb.org/3/search/${kindParam}?query=${encodeURIComponent(title)}&language=es-AR${yParam}&api_key=${key}`)).json()
+      const s = await tmdbJson(`/search/${kindParam}?query=${encodeURIComponent(title)}&language=es-AR${yParam}`, key)
       const first = (s.results || [])[0]
       if (!first && year) {
-        const s2 = await (await fetch(`https://api.themoviedb.org/3/search/${kindParam}?query=${encodeURIComponent(title)}&language=es-AR&api_key=${key}`)).json()
+        const s2 = await tmdbJson(`/search/${kindParam}?query=${encodeURIComponent(title)}&language=es-AR`, key)
         tmdbId = (s2.results || [])[0]?.id || null
       } else {
         tmdbId = first?.id || null
       }
     }
-    if (!tmdbId) return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
+    if (!tmdbId) {
+      res.setHeader('Cache-Control', 'no-store')
+      return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
+    }
 
     const [det, playing] = await Promise.all([
-      fetch(`https://api.themoviedb.org/3/${kindParam}/${tmdbId}?language=es-AR&append_to_response=watch/providers,credits&api_key=${key}`).then((r) => r.json()),
+      tmdbJson(`/${kindParam}/${tmdbId}?language=es-AR&append_to_response=watch/providers,credits`, key),
       kindParam === 'movie' ? nowPlaying(key).catch(() => new Set()) : Promise.resolve(new Set()),
     ])
 
@@ -92,6 +109,7 @@ export async function handleDonde(req, res, nowPlaying) {
       ? (det.credits?.crew || []).find((c) => c.job === 'Director')?.name
       : (det.created_by || [])[0]?.name
 
+    res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
     return res.status(200).json({
       tmdb_id: tmdbId,
       title: det.title || det.name || title,
@@ -110,15 +128,18 @@ export async function handleDonde(req, res, nowPlaying) {
       },
     })
   } catch {
+    res.setHeader('Cache-Control', 'no-store')
     return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
   }
 }
 
 // ----- 2) Descubrir en catálogo global TMDB por género/orden (respaldo cuando hay pocos en teca) -----
 export async function handleDescubrir(req, res) {
-  res.setHeader('Cache-Control', 's-maxage=43200, stale-while-revalidate=86400')
-  const key = (process.env.TMDB_KEY || '').trim()
-  if (!key) return res.status(200).json([])
+  const key = getTmdbKey()
+  if (!key) {
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(200).json([])
+  }
   const kind = req.query.kind === 'show' ? 'tv' : 'movie'
   const genre = String(req.query.genre || '').trim()
   const sort = req.query.sort === 'newest_release'
@@ -129,8 +150,7 @@ export async function handleDescubrir(req, res) {
   const today = new Date().toISOString().slice(0, 10)
   const dateCap = kind === 'movie' ? `&primary_release_date.lte=${today}` : `&first_air_date.lte=${today}`
   try {
-    const url = `https://api.themoviedb.org/3/discover/${kind}?language=es-AR&watch_region=AR&sort_by=${sort}${gid ? `&with_genres=${gid}` : ''}${minVotes}${dateCap}&api_key=${key}`
-    const j = await (await fetch(url)).json()
+    const j = await tmdbJson(`/discover/${kind}?language=es-AR&watch_region=AR&sort_by=${sort}${gid ? `&with_genres=${gid}` : ''}${minVotes}${dateCap}`, key)
     const out = (j.results || []).slice(0, 12).map((d) => ({
       tmdb_id: d.id,
       kind: kind === 'tv' ? 'show' : 'movie',
@@ -141,8 +161,11 @@ export async function handleDescubrir(req, res) {
       cover_url: d.poster_path ? `https://image.tmdb.org/t/p/w500${d.poster_path}` : null,
       overview: d.overview || '',
     }))
+    if (out.length) res.setHeader('Cache-Control', 's-maxage=43200, stale-while-revalidate=86400')
+    else res.setHeader('Cache-Control', 'no-store')
     return res.status(200).json(out)
   } catch {
+    res.setHeader('Cache-Control', 'no-store')
     return res.status(200).json([])
   }
 }
@@ -170,17 +193,31 @@ async function verifyMovieOrShow(cand, key, playing) {
   let hit = null
   for (const q of tryQueries) {
     const yParam = cand.year ? (kind === 'movie' ? `&year=${cand.year}` : `&first_air_date_year=${cand.year}`) : ''
-    const j = await fetch(`https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(q)}&language=es-AR${yParam}&api_key=${key}`).then((r) => r.json()).catch(() => ({}))
+    const j = await tmdbJson(`/search/${kind}?query=${encodeURIComponent(q)}&language=es-AR${yParam}`, key)
     hit = (j.results || [])[0]
     if (!hit && yParam) {
-      const j2 = await fetch(`https://api.themoviedb.org/3/search/${kind}?query=${encodeURIComponent(q)}&language=es-AR&api_key=${key}`).then((r) => r.json()).catch(() => ({}))
+      const j2 = await tmdbJson(`/search/${kind}?query=${encodeURIComponent(q)}&language=es-AR`, key)
       hit = (j2.results || [])[0]
     }
     if (hit) break
   }
-  if (!hit) return null
+  if (!hit) {
+    const k = kind === 'tv' ? 'show' : 'movie'
+    const cover_url = await itunesPoster(k, cand.original_title || cand.title) || (cand.original_title ? await itunesPoster(k, cand.title) : null)
+    return {
+      kind: k,
+      title: cand.title,
+      original_title: cand.original_title || null,
+      creator: cand.creator || '',
+      year: cand.year || null,
+      cover_url,
+      genres: [],
+      providers: { flatrate: [], rent: [] },
+      reason: cand.reason || '',
+    }
+  }
 
-  const det = await fetch(`https://api.themoviedb.org/3/${kind}/${hit.id}?language=es-AR&append_to_response=watch/providers,credits&api_key=${key}`).then((r) => r.json()).catch(() => ({}))
+  const det = await tmdbJson(`/${kind}/${hit.id}?language=es-AR&append_to_response=watch/providers,credits`, key)
   const ar = det?.['watch/providers']?.results?.AR || {}
   const director = kind === 'movie'
     ? (det.credits?.crew || []).find((c) => c.job === 'Director')?.name
@@ -393,7 +430,7 @@ export async function handleIa(req, res, nowPlaying) {
     }
 
     const candidates = Array.isArray(parsed.items) ? parsed.items.slice(0, 9) : []
-    const tmdbKey = (process.env.TMDB_KEY || '').trim()
+    const tmdbKey = getTmdbKey()
     const playing = tmdbKey ? await nowPlaying(tmdbKey).catch(() => new Set()) : new Set()
 
     const seenSet = new Set(seen.map((t) => norm(String(t).replace(/\s*\(\d{4}\)$/, ''))))
