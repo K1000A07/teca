@@ -18,7 +18,7 @@ const PLAT_MAP = [
   [/^max$|hbo max/i, 'Max'],
   [/disney/i, 'Disney+'],
   [/apple tv/i, 'Apple TV+'],
-  [/mubi/i, 'MUBI'],
+  [/mubi/i, 'Mubi'],
   [/paramount/i, 'Paramount+'],
   [/mercado play/i, 'Mercado Play'],
   [/flow/i, 'Flow'],

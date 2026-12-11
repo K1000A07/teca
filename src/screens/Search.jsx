@@ -226,13 +226,10 @@ function CatalogDetailSheet({ ctx, item, onClose, estados }) {
             <>
               <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                 {merged.in_theaters && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 12, background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)', fontSize: 12.5, fontWeight: 800 }}>🎬 En cines</span>
+                  <span className="chip lim">En cines</span>
                 )}
                 {flatrate.map((p) => (
-                  <span key={p.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px 5px 6px', borderRadius: 12, background: '#fff', boxShadow: 'inset 0 0 0 1.5px var(--ink)', fontSize: 12.5, fontWeight: 800 }}>
-                    {p.logo && <img src={p.logo} alt="" style={{ width: 20, height: 20, borderRadius: 5 }} />}
-                    {p.name}
-                  </span>
+                  <span key={p.name} className="chip">{p.name}</span>
                 ))}
               </div>
               {rent.length > 0 && (
