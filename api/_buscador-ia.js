@@ -339,6 +339,72 @@ async function getGeminiModels(apiKey) {
   }
 }
 
+const PROMPT_GENRES = [
+  ['terror', /terror|horror|miedo|sustos?|slasher|zombis?|vampiros?/i],
+  ['comedia', /comedia|gracios|divertid|re[ií]r|humor|risa/i],
+  ['amor', /amor|rom[aá]ntic|romance|enamor|novi[oa]s?|pareja/i],
+  ['drama', /drama|emotiv|llorar|sensible|triste/i],
+  ['thriller', /thriller|suspenso|tensi[oó]n|policial|crimen|asesin/i],
+  ['misterio', /misterio|detective|enigma|whodunit/i],
+  ['scifi', /ciencia ficci|sci-?fi|futuro|espacio|distop/i],
+  ['fantasia', /fantas[ií]|magia|drag[oó]n|hechic/i],
+  ['accion', /acci[oó]n|aventura|superh[eé]roe|pelea/i],
+  ['historia', /hist[oó]ric|guerra|[eé]poca|biograf/i],
+  ['animacion', /animaci[oó]n|animad|anime|pixar|ghibli/i],
+  ['noficcion', /documental|no ficci|hechos reales|true crime/i],
+]
+
+async function fetchFreshTmdbContext(prompt, refine, tmdbKey, curYear, today) {
+  const isBookOnly = /\blibros?\b|\bnovelas?\b|\bleer\b/i.test(prompt) && !/\bpelis?\b|\bpel[ií]culas?\b|\bseries?\b/i.test(prompt)
+  if (!tmdbKey || isBookOnly) return ''
+
+  const wantsThisYear = new RegExp(`este a[ñn]o|${curYear}|en cines|cartelera|reci[eé]n estrenad|estreno`, 'i').test(prompt)
+  const wantsRecent = wantsThisYear || refine === 'newest' || /nueva|nuevas|nuevo|nuevos|reciente|recientes|últim|ultim|actual|hoy|ahora/i.test(prompt)
+  if (!wantsRecent) return ''
+
+  const isShow = /\bseries?\b|\bminiseries?\b|\bmaratonear\b/i.test(prompt) && !/\bpelis?\b|\bpel[ií]culas?\b/i.test(prompt)
+  const kind = isShow ? 'tv' : 'movie'
+  const dateField = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
+  const genres = PROMPT_GENRES.filter(([, re]) => re.test(prompt)).map(([k]) => GENRE_TO_TMDB[kind]?.[k]).filter(Boolean)
+  const uniqGids = [...new Set(genres)]
+
+  const jobs = []
+  // 1) Coincidencia exacta de géneros en el año actual (y año anterior si pidió combo específico)
+  if (uniqGids.length >= 2) {
+    jobs.push(tmdbJson(`/discover/${kind}?language=es-AR&sort_by=popularity.desc&with_genres=${uniqGids.slice(0, 3).join(',')}&${dateField}.gte=${curYear}-01-01&${dateField}.lte=${today}&vote_count.gte=3`, tmdbKey))
+    jobs.push(tmdbJson(`/discover/${kind}?language=es-AR&sort_by=popularity.desc&with_genres=${uniqGids.slice(0, 2).join(',')}&${dateField}.gte=${curYear - 1}-01-01&${dateField}.lte=${today}&vote_count.gte=10`, tmdbKey))
+    jobs.push(tmdbJson(`/discover/${kind}?language=es-AR&sort_by=popularity.desc&with_genres=${uniqGids.join('|')}&${dateField}.gte=${curYear}-01-01&${dateField}.lte=${today}&vote_count.gte=15`, tmdbKey))
+  } else if (uniqGids.length === 1) {
+    jobs.push(tmdbJson(`/discover/${kind}?language=es-AR&sort_by=popularity.desc&with_genres=${uniqGids[0]}&${dateField}.gte=${curYear}-01-01&${dateField}.lte=${today}&vote_count.gte=8`, tmdbKey))
+    jobs.push(tmdbJson(`/discover/${kind}?language=es-AR&sort_by=popularity.desc&with_genres=${uniqGids[0]}&${dateField}.gte=${curYear - 1}-01-01&${dateField}.lte=${today}&vote_count.gte=25`, tmdbKey))
+  } else {
+    jobs.push(tmdbJson(`/discover/${kind}?language=es-AR&sort_by=popularity.desc&${dateField}.gte=${curYear}-01-01&${dateField}.lte=${today}&vote_count.gte=20`, tmdbKey))
+  }
+  if (kind === 'movie' && wantsThisYear) {
+    jobs.push(tmdbJson(`/movie/now_playing?region=AR&language=es-AR&page=1`, tmdbKey))
+  }
+
+  const batches = await Promise.all(jobs.map((p) => p.catch(() => ({}))))
+  const seenIds = new Set()
+  const lines = []
+  for (const b of batches) {
+    for (const d of (b.results || [])) {
+      if (!d?.id || seenIds.has(d.id)) continue
+      seenIds.add(d.id)
+      const title = d.title || d.name
+      const orig = d.original_title || d.original_name || ''
+      const yr = parseInt((d.release_date || d.first_air_date || '').slice(0, 4)) || ''
+      if (!title || !yr) continue
+      const g = fromTmdb(d.genre_ids).join(', ')
+      const ov = (d.overview || '').replace(/\s+/g, ' ').trim().slice(0, 110)
+      lines.push(`- ${title}${orig && orig !== title ? ` (${orig})` : ''} [${yr}${g ? ` · ${g}` : ''}]${ov ? `: ${ov}` : ''}`)
+      if (lines.length >= 36) break
+    }
+    if (lines.length >= 36) break
+  }
+  return lines.join('\n')
+}
+
 export async function handleIa(req, res, nowPlaying) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Usá POST' })
   res.setHeader('Cache-Control', 'no-store')
@@ -364,8 +430,15 @@ export async function handleIa(req, res, nowPlaying) {
   const prevShown = Array.isArray(body.exclude) ? body.exclude.slice(0, 30) : []
   const refine = String(body.refine || '').trim()
 
+  const now = new Date()
+  const curYear = now.getFullYear()
+  const today = now.toISOString().slice(0, 10)
+  const tmdbKey = getTmdbKey()
+  const wantsThisYear = new RegExp(`este a[ñn]o|${curYear}|en cines|cartelera|reci[eé]n estrenad`, 'i').test(prompt)
+  const freshCatalog = await fetchFreshTmdbContext(prompt, refine, tmdbKey, curYear, today).catch(() => '')
+
   const refineLine = refine === 'newest'
-    ? 'PRIORIDAD: títulos muy recientes (2023 a 2026).'
+    ? `PRIORIDAD: títulos muy recientes (${curYear - 1} y ${curYear}).`
     : refine === 'netflix'
       ? 'PRIORIDAD: títulos que suelen estar en Netflix Argentina.'
       : refine === 'alt'
@@ -374,9 +447,12 @@ export async function handleIa(req, res, nowPlaying) {
 
   const systemPrompt = [
     'Sos el curador cultural de teca (app argentina de libros, películas y series). Hablás en castellano rioplatense cálido y conciso.',
-    'Devolvé SIEMPRE un JSON válido con el formato: {"items":[{"kind":"movie"|"show"|"book","title":"título en español o conocido en Argentina","original_title":"título original si difiere","creator":"director o autor","year":2024,"reason":"1 sola frase corta (máx 115 caracteres), cálida y sin spoilers de por qué encaja"}]}.',
+    `FECHA ACTUAL: ${today} (año en curso: ${curYear}). Cuando el usuario diga "este año", "actual", "en cines" o "recién estrenada", se refiere estrictamente a ${curYear}.`,
+    'Devolvé SIEMPRE un JSON válido con el formato: {"items":[{"kind":"movie"|"show"|"book","title":"título en español o conocido en Argentina","original_title":"título original si difiere","creator":"director o autor","year":2026,"reason":"1 sola frase corta (máx 115 caracteres), cálida y sin spoilers de por qué encaja"}]}.',
     'Devolvé exactamente 8 opciones reales que existan (NUNCA inventes títulos).',
     'Si el usuario pide pelis, devolvé solo "movie". Si pide series, solo "show". Si pide libros, solo "book". Si no aclara, podés mezclar.',
+    wantsThisYear ? `REGLA ESTRICTA DE AÑO: el usuario pidió títulos de ${curYear}. Priorizá primero títulos reales estrenados en ${curYear}. Solo si no existen 8 títulos reales de ${curYear} que encajen con el pedido, completá con ${curYear - 1} aclarando brevemente en el motivo que es del año pasado (NUNCA recomiendes 2022–2023 si pidió este año).` : '',
+    freshCatalog ? `ESTRENOS REALES VERIFICADOS EN TMDB (${curYear - 1}–${curYear}, usalos como referencia prioritaria si encajan con lo pedido):\n${freshCatalog}` : '',
     excludeTeca && seen.length ? `NO recomiendes ninguno de estos títulos que la persona ya vio/leyó: ${seen.join('; ')}.` : '',
     prevShown.length ? `NO repitas estas opciones ya mostradas: ${prevShown.join('; ')}.` : '',
     favs.length ? `Referencia de gusto de la persona (sus favoritos): ${favs.join('; ')}.` : '',
@@ -430,7 +506,6 @@ export async function handleIa(req, res, nowPlaying) {
     }
 
     const candidates = Array.isArray(parsed.items) ? parsed.items.slice(0, 9) : []
-    const tmdbKey = getTmdbKey()
     const playing = tmdbKey ? await nowPlaying(tmdbKey).catch(() => new Set()) : new Set()
 
     const seenSet = new Set(seen.map((t) => norm(String(t).replace(/\s*\(\d{4}\)$/, ''))))
@@ -466,7 +541,15 @@ export async function handleIa(req, res, nowPlaying) {
       out.push({ ...it, in_teca: !!inTeca, is_saved: !!isSaved })
     }
 
-    out.sort((a, b) => (!!a._deprioritize - !!b._deprioritize) || (!!b.is_saved - !!a.is_saved))
+    out.sort((a, b) => {
+      if (!!a._deprioritize !== !!b._deprioritize) return !!a._deprioritize - !!b._deprioritize
+      if (wantsThisYear) {
+        const ya = (a.year || 0) >= curYear ? 2 : (a.year || 0) === curYear - 1 ? 1 : 0
+        const yb = (b.year || 0) >= curYear ? 2 : (b.year || 0) === curYear - 1 ? 1 : 0
+        if (ya !== yb) return yb - ya
+      }
+      return !!b.is_saved - !!a.is_saved
+    })
     const finalItems = out.slice(0, 6).map(({ _deprioritize, ...x }) => x)
     return res.status(200).json({ items: finalItems })
   } catch (e) {
