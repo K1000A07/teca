@@ -398,23 +398,23 @@ export default function App() {
     lib: <Home ctx={ctx} />, friends: <Friends ctx={ctx} />, clubs: <Clubs ctx={ctx} />, rank: <Ranking ctx={ctx} />, me: <Profile ctx={ctx} />,
     friend: <FriendTeca ctx={ctx} person={view.person} />, amigos: <AmigosLista ctx={ctx} person={view.person} />, news: <Notifications ctx={ctx} />, bloqueados: <Bloqueados ctx={ctx} />,
     settings: <Settings ctx={ctx} />, privacy: <Privacy ctx={ctx} />, policy: <Policy ctx={ctx} />, terms: <Terms ctx={ctx} />, tecoins: <Tecoins ctx={ctx} />,
-    install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />, desafio: <DesafioScreen ctx={ctx} />,
+    install: <Install ctx={ctx} />, gifts: <Gifts ctx={ctx} />, shop: <Shop ctx={ctx} />, contacto: <Contact ctx={ctx} />, importar: <Importar ctx={ctx} first={view.first} desde={view.desde} />, editprofile: <EditProfile ctx={ctx} />, about: <About ctx={ctx} />, desafio: <DesafioScreen ctx={ctx} />,
   }
   const root = stack[0].s
   return (
     <div className="app">
       {screens[view.s] || screens.lib}
       {stack.length === 1 && !hideNav && <Nav tab={root} go={tab} onAdd={() => setSheet({ t: 'add' })} dots={{ friends: conectaNuevo }} />}
-      {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} fromPend={sheet.fromPend} onClose={() => setSheet(null)} />}
+      {sheet?.t === 'add' && <AddSheet ctx={ctx} prefill={sheet.prefill} fromPend={sheet.fromPend} origen={sheet.origen} onClose={() => setSheet(null)} />}
       {sheet?.t === 'detail' && <Detail ctx={ctx} it={sheet.it} list={sheet.list} onClose={() => setSheet(null)} />}
       {sheet?.t === 'install' && <InstallSheet onClose={() => setSheet(null)} />}
       {sheet?.t === 'gift' && <GiftSheet coins={sheet.coins} from={sheet.from} onClose={() => setSheet(null)} />}
       {tour && !sheet && stack.length === 1 && <Tutorial news={tour === 'news'} onDone={endTour} />}
       {giftTour?.step === 1 && <GiftWelcome variant={giftTour.variant} onLater={() => { giftSeen(); setGiftTour(null) }} onUse={() => { giftSeen(); setGiftTour({ step: 2 }); arrange() }} />}
       {giftTour?.step === 2 && <GiftCoach decos={decos} onDone={() => setGiftTour(null)} />}
-      {ventana && ventanaOk && <ImportVentana onLater={ventanaSeen} onImport={() => { ventanaSeen(); go('importar', { first: true }) }} />}
+      {ventana && ventanaOk && <ImportVentana onLater={ventanaSeen} onImport={() => { ventanaSeen(); go('importar', { first: true, desde: 'ventana' }) }} />}
       {guardV && <GuardadosNovedadVentana onVer={guardVer} onLater={guardLater} />}
-      {fechasV && <GoodreadsFechasVentana onLater={fechasSeen} onImport={() => { fechasSeen(); go('importar') }} />}
+      {fechasV && <GoodreadsFechasVentana onLater={fechasSeen} onImport={() => { fechasSeen(); go('importar', { desde: 'fechas' }) }} />}
       {desafioV && desafio && <DesafioVentana ctx={ctx} onLater={desafioVSeen} onJoin={() => { desafioVSeen(); anotarme(ctx) }} />}
       {completoOk && <DesafioCompleto ctx={ctx} onClose={() => markSeen(desafioOkKey(desafio))} />}
       {resultadoOk && <DesafioCompleto ctx={ctx} final onClose={() => markSeen(desafioFinKey(desafio))} />}

@@ -72,7 +72,7 @@ function PendSheet({ ctx, p, onClose }) {
     if (error) return ctx.say('No se pudo sacar')
     ctx.setPend((xs) => xs.filter((x) => x.id !== p.id)); ctx.say('Lo sacaste de tus guardados'); onClose()
   }
-  const terminar = () => { onClose(); setTimeout(() => ctx.openSheet({ t: 'add', prefill: prefillOf(p), fromPend: { table: 'pendientes', id: p.id } }), 50) }
+  const terminar = () => { onClose(); setTimeout(() => ctx.openSheet({ t: 'add', origen: 'guardados', prefill: prefillOf(p), fromPend: { table: 'pendientes', id: p.id } }), 50) }
   return (
     <Sheet onClose={onClose}>
       <Cabecera p={p} sub={leyendo && p.empezado_at ? `Empezaste ${timeAgo(p.empezado_at)}` : `Guardado ${timeAgo(p.created_at)}`} />
@@ -105,7 +105,7 @@ export function GuardadosMios({ ctx }) {
   const [abierto, setAbierto] = useState(null)
   const estV = tipo === 'movie' ? 'quiero' : est
   const lista = all.filter((x) => x.kind === tipo && x.estado === estV && (!q || norm(x.title).includes(norm(q))))
-  const terminar = (x) => ctx.openSheet({ t: 'add', prefill: x.src === 'saved' ? x.it : prefillOf(x.it), fromPend: x.src === 'saved' ? { table: 'saved', id: x.it.id } : { table: 'pendientes', id: x.it.id } })
+  const terminar = (x) => ctx.openSheet({ t: 'add', origen: 'guardados', prefill: x.src === 'saved' ? x.it : prefillOf(x.it), fromPend: x.src === 'saved' ? { table: 'saved', id: x.it.id } : { table: 'pendientes', id: x.it.id } })
   // Empezar: pasa un guardado de Para después a Leyendo / Viendo (sin tecoins). Si venía de un amigo, sale de "saved" (el premio ya quedó pagado).
   async function empezar(x) {
     const it = x.it
@@ -204,7 +204,7 @@ export function useAccionesAmigo(ctx) {
     if (error) return ctx.say('No se pudo guardar')
     ctx.setPend((xs) => [data, ...xs]); ctx.say('Guardado para después')
   }
-  const terminar = (x, before) => { if (terminado(x)) return; before?.(); setTimeout(() => ctx.openSheet({ t: 'add', prefill: x.src === 'saved' ? x.it : prefillOf(x.it) }), 50) }
+  const terminar = (x, before) => { if (terminado(x)) return; before?.(); setTimeout(() => ctx.openSheet({ t: 'add', origen: 'guardados', prefill: x.src === 'saved' ? x.it : prefillOf(x.it) }), 50) }
   return { tengo, terminado, guardar, terminar }
 }
 

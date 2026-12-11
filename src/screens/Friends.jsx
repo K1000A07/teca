@@ -250,7 +250,7 @@ function Post({ ctx, it, isNew }) {
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 10 }}>
         {already ? <span className="chip" style={{ boxShadow: 'none', background: 'transparent', fontWeight: 300 }}>✓ en tu {KINDS[it.kind].teca}teca</span> : <>
           <RoundBtn label={saved ? 'Sacar de guardados' : 'Guardar para después'} on={saved} onClick={toggle} s={38}><Marcador on={saved} s={17} /></RoundBtn>
-          <RoundBtn label="Ya lo terminé" onClick={() => ctx.openSheet({ t: 'add', prefill: it })} s={38}><Icon n="dtick" s={20} w={2} /></RoundBtn>
+          <RoundBtn label="Ya lo terminé" onClick={() => ctx.openSheet({ t: 'add', origen: 'amigo', prefill: it })} s={38}><Icon n="dtick" s={20} w={2} /></RoundBtn>
         </>}
       </div>
     </div>

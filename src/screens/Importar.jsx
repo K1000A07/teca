@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Back, Sheet } from '../ui.jsx'
 import { IMPORT_COINS, THIS_YEAR, enrich, prepare, readGoodreads, readLetterboxd } from '../importar.js'
+import { insertItems, logImport } from '../cargas.js'
 
 // "Importar lo que ya viste": Letterboxd (.zip/.csv) y Goodreads (.csv).
 // El tutorial se muestra la primera vez que se toca la fila de Ajustes (importar1 en tour_seen).
@@ -72,7 +73,7 @@ function Result({ r, onClose }) {
 const card = (strong) => ({ marginTop: 14, background: '#fff', border: strong ? '1.5px solid var(--ink)' : '1px solid #cfcbc2', borderRadius: 18, padding: 16 })
 const drop = { display: 'block', width: '100%', border: '1.5px dashed var(--ink)', borderRadius: 14, padding: '16px 12px', textAlign: 'center', fontSize: 14, fontWeight: 300, background: 'none', color: 'var(--ink)' }
 
-export function Importar({ ctx, first }) {
+export function Importar({ ctx, first, desde }) {
   const seen = (ctx.profile.tour_seen || []).includes(IMPORTAR_SEEN)
   const [tuto, setTuto] = useState(!!first && !seen)
   const [busy, setBusy] = useState(false)
@@ -95,7 +96,7 @@ export function Importar({ ctx, first }) {
     }
   }
 
-  async function run(read) {
+  async function run(read, fuente) {
     if (busy) return
     setBusy(true)
     try {
@@ -104,7 +105,7 @@ export function Importar({ ctx, first }) {
       if (rows.length) { setProg([0, rows.length]); await enrich(rows, (d, t) => setProg([d, t])); setProg(null) }
       let saved = []
       for (let i = 0; i < rows.length; i += 100) {
-        const { data, error } = await sb.from('items').insert(rows.slice(i, i + 100)).select()
+        const { data, error } = await insertItems(rows.slice(i, i + 100).map((r) => ({ ...r, origen: 'importado' })))
         if (error) throw new Error('No se pudo guardar: ' + error.message)
         saved = saved.concat(data)
       }
@@ -118,14 +119,15 @@ export function Importar({ ctx, first }) {
       }
       let coins = 0
       if (saved.length) {
-        const fuente = list[0]?.kind === 'book' ? 'goodreads' : 'letterboxd'
         const { data } = await sb.rpc('reclamar_importar', { p_fuente: fuente })
         coins = data || 0
         if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true, [fuente === 'goodreads' ? 'importar_goodreads' : 'importar_letterboxd']: true }))
       }
       setRes({ n: saved.length, dup, fixed, sinFecha, deAgregado, coins, kind: list[0]?.kind })
+      logImport({ user_id: ctx.uid, fuente, desde: desde || null, cargados: saved.length, duplicados: dup || 0, completados: fixed, sin_fecha: sinFecha || 0, tecoins: coins })
     } catch (e) {
       ctx.say(e.message || 'No se pudo importar')
+      logImport({ user_id: ctx.uid, fuente, desde: desde || null, error: String(e.message || 'error').slice(0, 300) })
     }
     setProg(null)
     setBusy(false)
@@ -157,7 +159,7 @@ export function Importar({ ctx, first }) {
     setProg(null)
     setBusy(false)
   }
-  const pick = (read) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f)) }
+  const pick = (read, fuente) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f), fuente) }
 
   return (
     <div>
@@ -168,7 +170,7 @@ export function Importar({ ctx, first }) {
         <div style={card(true)}>
           <div className="between"><div className="light" style={{ letterSpacing: '.18em' }}>Letterboxd</div></div>
           <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Subir archivo</div>
-          <input ref={lb} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={pick(readLetterboxd)} />
+          <input ref={lb} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={pick(readLetterboxd, 'letterboxd')} />
           <button style={{ ...drop, marginTop: 12 }} disabled={busy} onClick={() => lb.current.click()}>{busy ? (prog ? `Buscando tapas… ${prog[0]} de ${prog[1]}` : 'Importando…') : 'Elegí el .zip o el .csv que bajaste de Letterboxd'}</button>
           <p style={{ margin: '10px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Trae todas tus películas, de todos los años.</p>
         </div>
@@ -177,7 +179,7 @@ export function Importar({ ctx, first }) {
           <div className="light" style={{ letterSpacing: '.18em' }}>Goodreads</div>
           <div style={{ marginTop: 4, fontSize: 18, fontWeight: 800 }}>Subir el archivo</div>
           <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, lineHeight: 1.35 }}>Bajalo desde Goodreads (Importar y exportar) y subilo acá. Traemos los títulos en español cuando existen.</p>
-          <input ref={gr} type="file" accept=".csv,text/csv" hidden onChange={pick(readGoodreads)} />
+          <input ref={gr} type="file" accept=".csv,text/csv" hidden onChange={pick(readGoodreads, 'goodreads')} />
           <button style={{ ...drop, marginTop: 8, padding: '14px 12px' }} disabled={busy} onClick={() => gr.current.click()}>Elegí el .csv que bajaste de Goodreads</button>
         </div>
 

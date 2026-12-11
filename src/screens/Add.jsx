@@ -5,6 +5,7 @@ import { Coin, Cover, Icon, Sheet, Stars, Teca } from '../ui.jsx'
 import { buzz, confetti } from '../fx.js'
 import { DesafioSumaste, fase } from './Desafio.jsx'
 import { AdSlot } from '../ads.jsx'
+import { insertItems } from '../cargas.js'
 import { GENRES, KINDS, KIND_ORDER, PLATFORMS, coinsFor, genreList, searchTitles, estrenoPendiente, fmtEstreno } from '../lib.js'
 
 async function shrinkKeep(file, max) {
@@ -53,7 +54,7 @@ export function Avance({ kind, av, setAv, pages, seasons }) {
   </>)
 }
 
-export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
+export function AddSheet({ ctx, onClose, edit, prefill, fromPend, origen }) {
   const [estado, setEstado] = useState('fin')
   const [av, setAv] = useState({ pag: '', modo: 'pag', temp: 1, cap: 1 })
   const showEstado = !edit && !prefill && !fromPend
@@ -63,6 +64,7 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
   const [q, setQ] = useState(edit?.title || prefill?.title || '')
   const [sugs, setSugs] = useState([])
   const [picked, setPicked] = useState(!!edit || !!prefill)
+  const [viaBuscador, setViaBuscador] = useState(false)
   const coverRef = useRef()
   const [uploading, setUploading] = useState(false)
   async function uploadCover(e) {
@@ -91,7 +93,7 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
     return () => clearTimeout(t)
   }, [q, f.creator, kind, picked])
 
-  function pick(s) { setF((x) => ({ ...x, ...s, genres: s.genres?.length ? s.genres : x.genres })); setQ(s.title); setPicked(true); setSugs([]) }
+  function pick(s) { setF((x) => ({ ...x, ...s, genres: s.genres?.length ? s.genres : x.genres })); setQ(s.title); setPicked(true); setViaBuscador(true); setSugs([]) }
   const toggleGenre = (k) => setF((x) => ({ ...x, genres: x.genres.includes(k) ? x.genres.filter((g) => g !== k) : [...x.genres, k] }))
   const item = { ...f, kind, title: q.trim() }
   const { total, parts } = coinsFor(item)
@@ -118,7 +120,9 @@ export function AddSheet({ ctx, onClose, edit, prefill, fromPend }) {
       stars: f.stars || null, genre: f.genres.length ? f.genres.join(',') : null, review: f.review?.trim() || null, seen_where: kind === 'book' ? null : kind === 'show' ? 'casa' : f.seen_where,
       platform: kind !== 'book' && (kind === 'show' || f.seen_where === 'casa') ? f.platform || null : null,
       format: kind === 'book' ? f.format : null, tilt: edit ? edit.tilt : (Math.random() < 0.12 ? (Math.random() < .5 ? -7 : 7) : 0) }
-    const res = edit ? await sb.from('items').update(row).eq('id', edit.id).select().single() : await sb.from('items').insert(row).select().single()
+    // Cómo se cargó (panel › Actividad): desde guardados, desde lo de un amigo, eligiendo del buscador o escrito a mano
+    const og = origen || (fromPend ? 'guardados' : viaBuscador ? 'buscador' : 'escrito')
+    const res = edit ? await sb.from('items').update(row).eq('id', edit.id).select().single() : await insertItems({ ...row, origen: og }, true)
     setBusy(false)
     if (res.error) return ctx.say('No se pudo guardar: ' + res.error.message)
     const first = !edit && ctx.items.length === 0

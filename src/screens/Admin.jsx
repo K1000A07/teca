@@ -10,6 +10,7 @@ import { MetasPanel, METAS } from './Metas.jsx'
 import { MessagesPanel } from './Messages.jsx'
 import { ComerciosPanel } from './Solicitudes.jsx'
 import { AutoPanel } from './AutoPush.jsx'
+import { CargasPanel } from './Cargas.jsx'
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit' }) : '—')
 const DAY = 864e5
@@ -255,6 +256,7 @@ const ICO = {
 }
 const Ico = ({ k, s = 18 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICO[k]}</svg>
 const ini = (x) => (x || '?').trim().charAt(0).toLowerCase()
+const ORIGEN_L = { buscador: 'Del buscador', escrito: 'Escrito a mano', guardados: 'Desde guardados', amigo: 'De un amigo' }
 const H2 = { margin: 0, fontWeight: 800, fontSize: 17, letterSpacing: '-0.03em' }
 
 // Donut de origen: cada grupo es un arco
@@ -359,6 +361,7 @@ export function AdminApp({ session, profile, say }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
   const [kind, setKind] = useState('all')
+  const [como, setComo] = useState('all')
   const [access, setAccess] = useState(null)
   const [menu, setMenu] = useState(null)
   const [perms, setPerms] = useState(null)
@@ -388,7 +391,7 @@ export function AdminApp({ session, profile, say }) {
     // Conteos sin tope: total exacto y todos los títulos de los últimos 14 días (los 500 de arriba son solo para las listas)
     sb.from('items').select('id', { count: 'exact', head: true }).then(({ count }) => setTotalItems(count ?? null))
     const since = new Date(Date.now() - 15 * DAY).toISOString()
-    fetchAllRows((a, b) => sb.from('items').select('id,created_at,kind').gte('created_at', since).order('created_at', { ascending: false }).order('id').range(a, b)).then(setRecent)
+    fetchAllRows((a, b) => sb.from('items').select('id,created_at,kind,imported').gte('created_at', since).order('created_at', { ascending: false }).order('id').range(a, b)).then(setRecent)
   }, [access])
   // Mensajes sin leer: punto en el menú y bloque de Pendientes en el resumen
   useEffect(() => {
@@ -409,7 +412,7 @@ export function AdminApp({ session, profile, say }) {
 
   const week = Date.now() - 7 * DAY
   const filteredUsers = (users || []).filter((u) => !q || [u.name, u.username, u.email].some((x) => (x || '').toLowerCase().includes(q.toLowerCase())))
-  const feed = (items || []).filter((i) => kind === 'all' || i.kind === kind)
+  const feed = (items || []).filter((i) => (kind === 'all' || i.kind === kind) && (como === 'all' || (como === 'imp') === !!i.imported))
   // Dos mundos: la app (lo que pasa adentro de teca) y el tablero de trabajo (lo que hacés vos)
   const NEED = { resumen: 'usuarios', metas: 'usuarios', usuarios: 'usuarios', actividad: 'usuarios', impresiones: 'impresiones', avisos: 'avisos', links: 'regalos', presupuesto: 'presupuesto', docs: 'docs', mensajes: 'mensajes', comercios: 'comercios' }
   const GROUPS = {
@@ -549,7 +552,13 @@ export function AdminApp({ session, profile, say }) {
         {perms && <PermsModal u={perms} say={say} onClose={() => setPerms(null)} onSaved={() => { setPerms(null); loadUsers() }} />}
         {borrar && <BorrarModal u={borrar} say={say} onClose={() => setBorrar(null)} onDone={() => { setBorrar(null); loadUsers() }} />}
       </>) : tab === 'actividad' ? (<>
-        <div className="row" style={{ gap: 6 }}>{[['all', 'todo'], ['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${kind === k ? 'lim' : ''}`} onClick={() => setKind(k)}>{l}</button>)}</div>
+        <CargasPanel items={recent || items} byId={byId} />
+        <h2 style={{ ...H2, margin: '30px 0 12px' }}>Lo último que se cargó</h2>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {[['all', 'todo'], ['book', 'libros'], ['movie', 'pelis'], ['show', 'series']].map(([k, l]) => <button key={k} className={`chip ${kind === k ? 'lim' : ''}`} onClick={() => setKind(k)}>{l}</button>)}
+          <span style={{ width: 1.5, alignSelf: 'stretch', background: 'rgba(20,18,16,.2)', margin: '0 6px' }} />
+          {[['all', 'de todo tipo'], ['mano', 'a mano'], ['imp', 'importados']].map(([k, l]) => <button key={k} className={`chip ${como === k ? 'lim' : ''}`} onClick={() => setComo(k)}>{l}</button>)}
+        </div>
         <div className="admin-feed" style={{ marginTop: 16 }}>
           {feed.map((it) => { const u = byId[it.user_id]; return (
             <div key={it.id} className="card row" style={{ alignItems: 'flex-start', gap: 14 }}>
@@ -558,7 +567,7 @@ export function AdminApp({ session, profile, say }) {
                 <div className="row" style={{ gap: 8 }}><Avatar p={{ ...u, color: u?.color || '#EEE' }} s={22} /><span style={{ fontSize: 13 }}><b>{u?.name}</b> <span className="muted">· {timeAgo(it.created_at)}</span></span></div>
                 <div style={{ fontWeight: 800, fontSize: 18, letterSpacing: '-0.03em', marginTop: 6 }}>{it.title}</div>
                 <div className="muted" style={{ fontSize: 12.5, margin: '2px 0 6px' }}>{[KINDS[it.kind].label, it.creator, it.platform].filter(Boolean).join(' · ')}</div>
-                <Stars n={it.stars || 0} s={13} />
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><Stars n={it.stars || 0} s={13} />{it.imported ? <span className="adm-tag adm-origen" style={{ background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.5px var(--ink)' }}>Importado · {it.kind === 'book' ? 'Goodreads' : 'Letterboxd'}</span> : ORIGEN_L[it.origen] && <span className="adm-tag adm-origen" style={{ background: 'var(--cell)' }}>{ORIGEN_L[it.origen]}</span>}</div>
                 {it.review && <div style={{ marginTop: 6 }}><Review text={it.review} lines={3} size={14} /></div>}
               </div>
             </div>) })}

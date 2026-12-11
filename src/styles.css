@@ -243,3 +243,7 @@ html:has(.adm-wrap) { scrollbar-gutter: stable; }
   .met-estado > span:last-child { margin-top: 0 !important; }
 }
 @media (max-width: 760px) { .adm-main table:not(.admin-table) { display: block; overflow-x: auto; max-width: 100%; } }
+
+/* Panel › Actividad › Cómo se cargan: etiquetas de origen visibles también en celu, y tabla sin columna fija */
+.adm-main .adm-tag.adm-origen { display: inline-block; }
+.adm-main .adm-nosticky .admin-table th:last-child, .adm-main .adm-nosticky .admin-table td:last-child { position: static; box-shadow: none; background: transparent; }

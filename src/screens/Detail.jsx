@@ -145,7 +145,7 @@ function DetailBody({ ctx, it, onClose, onEdit }) {
       )}
       {!mine && !already && <div className="row" style={{ marginTop: 14, gap: 10 }}>
         <RoundBtn label={isSaved ? 'Sacar de guardados' : 'Guardar para después'} on={isSaved} onClick={toggleSave} s={52}><Marcador on={isSaved} s={22} /></RoundBtn>
-        <RoundBtn label="Ya lo terminé" onClick={() => { onClose(); setTimeout(() => ctx.openSheet({ t: 'add', prefill: current }), 50) }} s={52}><Icon n="dtick" s={24} w={2.1} /></RoundBtn>
+        <RoundBtn label="Ya lo terminé" onClick={() => { onClose(); setTimeout(() => ctx.openSheet({ t: 'add', origen: 'amigo', prefill: current }), 50) }} s={52}><Icon n="dtick" s={24} w={2.1} /></RoundBtn>
       </div>}
       {!mine && already && <p className="body muted" style={{ fontSize: 13, marginTop: 12 }}>✓ Ya está en tu {KINDS[current.kind].teca}teca.</p>}
       {others.length > 0 && (<>

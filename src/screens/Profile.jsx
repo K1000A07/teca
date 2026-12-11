@@ -118,7 +118,7 @@ export function Settings({ ctx }) {
       ctx.setProfile((p) => ({ ...p, tour_seen: nuevo }))
       sb.from('profiles').update({ tour_seen: nuevo }).eq('id', ctx.uid).then(() => {})
     }
-    ctx.go('importar', { first: true })
+    ctx.go('importar', { first: true, desde: 'ajustes' })
   }
   const [push, setPush] = useState(null)
   useEffect(() => { pushStatus().then(setPush) }, [])
