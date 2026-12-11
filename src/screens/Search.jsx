@@ -358,6 +358,18 @@ export function Search({ ctx }) {
   const [aiRefine, setAiRefine] = useState(null)
   const [listening, setListening] = useState(false)
   const recogRef = useRef(null)
+  const runAiRef = useRef(null)
+  runAiRef.current = runAi
+
+  useEffect(() => () => {
+    try {
+      if (recogRef.current) {
+        recogRef.current.onstart = recogRef.current.onresult = recogRef.current.onerror = recogRef.current.onend = null
+        recogRef.current.abort()
+        recogRef.current = null
+      }
+    } catch {}
+  }, [])
 
   // 1) Cargar catálogo comunitario de teca cuando cambian filtros/orden
   useEffect(() => {
@@ -470,32 +482,66 @@ export function Search({ ctx }) {
     }
   }
 
-  // Dictado por voz nativo (Web Speech API es-AR · USD 0)
+  // Dictado por voz nativo (Web Speech API es-AR · USD 0) con limpieza segura para iOS Safari
+  function cleanupRecog(abort = false) {
+    const old = recogRef.current
+    recogRef.current = null
+    if (!old) return
+    old.onstart = old.onresult = old.onerror = old.onend = null
+    try { if (abort) old.abort(); else old.stop() } catch {}
+  }
+
   function toggleVoice() {
-    if (listening) { recogRef.current?.stop(); setListening(false); return }
+    if (listening) {
+      try { recogRef.current?.stop() } catch { cleanupRecog(true) }
+      setListening(false)
+      return
+    }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SR) return ctx.say('Tu navegador no soporta dictado por voz. Escribilo acá.')
+    cleanupRecog(true)
     try {
       const rec = new SR()
       rec.lang = 'es-AR'
       rec.interimResults = true
       rec.continuous = false
+      rec.maxAlternatives = 1
       let finalTxt = ''
+      let done = false
+      setAiText('')
+      setListening(true)
       rec.onstart = () => setListening(true)
       rec.onresult = (ev) => {
         let cur = ''
-        for (let i = 0; i < ev.results.length; i++) cur += ev.results[i][0].transcript
+        for (let i = 0; i < ev.results.length; i++) cur += ev.results[i][0]?.transcript || ''
         finalTxt = cur.trim()
-        setAiText(finalTxt)
+        if (finalTxt) setAiText(finalTxt)
       }
-      rec.onerror = () => { setListening(false); ctx.say('No te pudimos escuchar. Probá de nuevo.') }
-      rec.onend = () => {
+      rec.onerror = (ev) => {
+        if (done) return
+        done = true
+        cleanupRecog(false)
         setListening(false)
-        if (finalTxt.length >= 3) runAi(finalTxt)
+        const code = ev?.error
+        if (code === 'aborted') return
+        if (code === 'not-allowed' || code === 'service-not-allowed') return ctx.say('Activá el permiso de micrófono para dictar')
+        ctx.say('No te pudimos escuchar. Probá de nuevo.')
+      }
+      rec.onend = () => {
+        if (done) return
+        done = true
+        cleanupRecog(false)
+        setListening(false)
+        if (finalTxt.length >= 3) {
+          setTimeout(() => runAiRef.current?.(finalTxt), 80)
+        } else {
+          ctx.say('No se detectó voz. Tocá el micrófono y hablá de nuevo.')
+        }
       }
       recogRef.current = rec
       rec.start()
     } catch {
+      cleanupRecog(true)
       setListening(false)
       ctx.say('No se pudo activar el micrófono')
     }

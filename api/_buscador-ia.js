@@ -46,10 +46,22 @@ function dedupeProviders(list = []) {
 }
 
 // ----- 1) Dónde verla + ficha detallada (Argentina, TMDB) -----
+async function itunesPoster(kind, title) {
+  if (!title) return null
+  try {
+    const media = kind === 'show' || kind === 'tv' ? '&media=tvShow&entity=tvSeason' : '&media=movie&entity=movie'
+    const j = await fetch(`https://itunes.apple.com/search?country=ar&lang=es_mx&limit=3&term=${encodeURIComponent(title)}${media}`).then((r) => r.json())
+    const art = (j.results || []).find((r) => r.artworkUrl100)?.artworkUrl100
+    return art ? art.replace(/\/\d+x\d+(bb)?\./, '/600x900bb.') : null
+  } catch {
+    return null
+  }
+}
+
 export async function handleDonde(req, res, nowPlaying) {
   res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
-  const key = process.env.TMDB_KEY
-  if (!key) return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] } })
+  const key = (process.env.TMDB_KEY || '').trim()
+  if (!key) return res.status(200).json({ providers: { flatrate: [], rent: [], buy: [] }, no_tmdb: true })
 
   const kindParam = req.query.kind === 'show' || req.query.kind === 'tv' ? 'tv' : 'movie'
   let tmdbId = parseInt(req.query.id) || null
@@ -92,7 +104,7 @@ export async function handleDonde(req, res, nowPlaying) {
       cover_url: det.poster_path ? `https://image.tmdb.org/t/p/w500${det.poster_path}` : null,
       in_theaters: kindParam === 'movie' ? playing.has(tmdbId) : false,
       providers: {
-        flatrate: dedupeProviders(ar.flatrate),
+        flatrate: dedupeProviders([...(ar.flatrate || []), ...(ar.free || []), ...(ar.ads || [])]),
         rent: dedupeProviders(ar.rent),
         buy: dedupeProviders(ar.buy),
       },
@@ -105,7 +117,7 @@ export async function handleDonde(req, res, nowPlaying) {
 // ----- 2) Descubrir en catálogo global TMDB por género/orden (respaldo cuando hay pocos en teca) -----
 export async function handleDescubrir(req, res) {
   res.setHeader('Cache-Control', 's-maxage=43200, stale-while-revalidate=86400')
-  const key = process.env.TMDB_KEY
+  const key = (process.env.TMDB_KEY || '').trim()
   if (!key) return res.status(200).json([])
   const kind = req.query.kind === 'show' ? 'tv' : 'movie'
   const genre = String(req.query.genre || '').trim()
@@ -174,6 +186,11 @@ async function verifyMovieOrShow(cand, key, playing) {
     ? (det.credits?.crew || []).find((c) => c.job === 'Director')?.name
     : (det.created_by || [])[0]?.name
 
+  const posterPath = det.poster_path || hit.poster_path
+  const cover_url = posterPath
+    ? `https://image.tmdb.org/t/p/w500${posterPath}`
+    : await itunesPoster(kind, cand.original_title || cand.title)
+
   return {
     tmdb_id: hit.id,
     kind: kind === 'tv' ? 'show' : 'movie',
@@ -184,14 +201,25 @@ async function verifyMovieOrShow(cand, key, playing) {
     seasons: kind === 'tv' ? det.number_of_seasons || null : null,
     runtime: det.runtime || (det.episode_run_time || [])[0] || null,
     genres: fromTmdb(hit.genre_ids),
-    cover_url: hit.poster_path ? `https://image.tmdb.org/t/p/w500${hit.poster_path}` : null,
+    cover_url,
     overview: det.overview || '',
     in_theaters: kind === 'movie' ? playing.has(hit.id) : false,
     providers: {
-      flatrate: dedupeProviders(ar.flatrate),
+      flatrate: dedupeProviders([...(ar.flatrate || []), ...(ar.free || []), ...(ar.ads || [])]),
       rent: dedupeProviders(ar.rent),
     },
     reason: cand.reason || '',
+  }
+}
+
+async function openLibCover(title, creator) {
+  try {
+    const q = `${title} ${creator || ''}`.trim()
+    const j = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=4&fields=cover_i`).then((r) => r.json())
+    const id = (j.docs || []).find((d) => d.cover_i)?.cover_i
+    return id ? `https://covers.openlibrary.org/b/id/${id}-M.jpg` : null
+  } catch {
+    return null
   }
 }
 
@@ -207,26 +235,29 @@ async function verifyBook(cand) {
   }
   const best = (j.items || []).find((x) => x.volumeInfo?.imageLinks?.thumbnail) || (j.items || [])[0]
   if (!best) {
+    const cover_url = await openLibCover(cand.title, cand.creator)
     return {
       kind: 'book',
       title: cand.title,
       creator: cand.creator || '',
       year: cand.year || null,
       pages: null,
-      cover_url: null,
+      cover_url,
       genres: [],
       overview: '',
       reason: cand.reason || '',
     }
   }
   const v = best.volumeInfo || {}
+  const gbCover = v.imageLinks?.thumbnail ? v.imageLinks.thumbnail.replace('http://', 'https://').replace('&edge=curl', '') : null
+  const cover_url = gbCover || await openLibCover(v.title || cand.title, (v.authors || [])[0] || cand.creator)
   return {
     kind: 'book',
     title: v.title || cand.title,
     creator: (v.authors || [])[0] || cand.creator || '',
     year: parseInt((v.publishedDate || '').slice(0, 4)) || cand.year || null,
     pages: v.pageCount || null,
-    cover_url: v.imageLinks?.thumbnail ? v.imageLinks.thumbnail.replace('http://', 'https://').replace('&edge=curl', '') : null,
+    cover_url,
     genres: [],
     overview: v.description || '',
     reason: cand.reason || '',
@@ -362,7 +393,7 @@ export async function handleIa(req, res, nowPlaying) {
     }
 
     const candidates = Array.isArray(parsed.items) ? parsed.items.slice(0, 9) : []
-    const tmdbKey = process.env.TMDB_KEY
+    const tmdbKey = (process.env.TMDB_KEY || '').trim()
     const playing = tmdbKey ? await nowPlaying(tmdbKey).catch(() => new Set()) : new Set()
 
     const seenSet = new Set(seen.map((t) => norm(String(t).replace(/\s*\(\d{4}\)$/, ''))))
@@ -373,7 +404,9 @@ export async function handleIa(req, res, nowPlaying) {
       if (!c?.title) return null
       if (c.kind === 'book') return verifyBook(c)
       if (!tmdbKey) {
-        return { kind: c.kind === 'show' ? 'show' : 'movie', title: c.title, creator: c.creator || '', year: c.year || null, cover_url: null, genres: [], providers: { flatrate: [], rent: [] }, reason: c.reason || '' }
+        const k = c.kind === 'show' ? 'show' : 'movie'
+        const cover_url = await itunesPoster(k, c.original_title || c.title) || (c.original_title ? await itunesPoster(k, c.title) : null)
+        return { kind: k, title: c.title, original_title: c.original_title || null, creator: c.creator || '', year: c.year || null, cover_url, genres: [], providers: { flatrate: [], rent: [] }, reason: c.reason || '' }
       }
       return verifyMovieOrShow(c, tmdbKey, playing)
     }))).filter(Boolean)
