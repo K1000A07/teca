@@ -380,13 +380,19 @@ function detectPromptKind(prompt) {
   return null
 }
 
+function detectRecency(prompt, refine, curYear) {
+  const clean = (prompt || '').replace(/\b(nueva\s+york|nuevo\s+m[eé]xico|nueva\s+zelanda|nueva\s+orleans|nueva\s+jersey|nueva\s+inglaterra|nuevo\s+mundo|nueva\s+vida|nueva\s+casa|nueva\s+familia|nueva\s+escuela)\b/gi, '')
+  const wantsThisYear = new RegExp(`\\beste a[ñn]o\\b|\\b${curYear}\\b|\\ben cines\\b|\\bcartelera\\b|reci[eé]n estrenad|\\bestrenos?\\b`, 'i').test(clean)
+  const wantsRecent = wantsThisYear || refine === 'newest' || /\b(nuevas?|nuevos?|recientes?|actuales?|últimas?|ultimas?|últimos?|ultimos?)\b/i.test(clean)
+  return { wantsThisYear, wantsRecent }
+}
+
 async function fetchFreshTmdbContext(prompt, refine, tmdbKey, curYear, today) {
   const pKind = detectPromptKind(prompt)
   if (!tmdbKey || pKind === 'book') return ''
 
   const country = PROMPT_COUNTRIES.find(([, re]) => re.test(prompt))?.[0] || null
-  const wantsThisYear = new RegExp(`este a[ñn]o|${curYear}|en cines|cartelera|reci[eé]n estrenad|estreno`, 'i').test(prompt)
-  const wantsRecent = wantsThisYear || refine === 'newest' || /nueva|nuevas|nuevo|nuevos|reciente|recientes|últim|ultim|actual|hoy|ahora/i.test(prompt)
+  const { wantsThisYear, wantsRecent } = detectRecency(prompt, refine, curYear)
   if (!wantsRecent && !country) return ''
 
   const kind = pKind === 'show' ? 'tv' : 'movie'
@@ -497,11 +503,11 @@ export async function handleIa(req, res, nowPlaying) {
   const curYear = now.getFullYear()
   const today = now.toISOString().slice(0, 10)
   const tmdbKey = getTmdbKey()
-  const wantsThisYear = new RegExp(`este a[ñn]o|${curYear}|en cines|cartelera|reci[eé]n estrenad`, 'i').test(prompt)
-  const wantsRecent = wantsThisYear || refine === 'newest' || /nueva|nuevas|nuevo|nuevos|reciente|recientes|últim|ultim|actual/i.test(prompt)
+  const country = PROMPT_COUNTRIES.find(([, re]) => re.test(prompt))?.[0] || null
+  const { wantsThisYear, wantsRecent } = detectRecency(prompt, refine, curYear)
   const [freshCatalog, tecaCatalog] = await Promise.all([
     fetchFreshTmdbContext(prompt, refine, tmdbKey, curYear, today).catch(() => ''),
-    fetchTecaCommunityContext(token, prompt).catch(() => ''),
+    (wantsRecent || country === 'AR') ? fetchTecaCommunityContext(token, prompt).catch(() => '') : Promise.resolve(''),
   ])
 
   const refineLine = refine === 'newest'
@@ -516,10 +522,13 @@ export async function handleIa(req, res, nowPlaying) {
     'Sos el curador cultural de teca (app argentina de libros, películas y series). Hablás en castellano rioplatense cálido y conciso.',
     `FECHA ACTUAL: ${today} (año en curso: ${curYear}). Cuando el usuario diga "este año", "actual", "en cines" o "recién estrenada", se refiere estrictamente a ${curYear}.`,
     'Devolvé SIEMPRE un JSON válido con el formato: {"items":[{"kind":"movie"|"show"|"book","title":"título en español o conocido en Argentina","original_title":"título original si difiere","creator":"director o autor","year":2026,"reason":"1 sola frase corta (máx 115 caracteres), cálida y sin spoilers de por qué encaja"}]}.',
-    'Devolvé exactamente 8 opciones reales que existan (NUNCA inventes títulos).',
+    'Devolvé exactamente 8 opciones reales que existan (NUNCA inventes títulos), ordenadas de mejor a menor coincidencia con lo pedido.',
     'Si el usuario pide pelis, devolvé solo "movie". Si pide series, solo "show". Si pide libros, solo "book". Si no aclara, podés mezclar.',
-    wantsThisYear ? `REGLA ESTRICTA DE AÑO: el usuario pidió títulos de ${curYear}. Priorizá primero títulos reales estrenados en ${curYear}. Solo si no existen 8 títulos reales de ${curYear} que encajen con el pedido, completá con ${curYear - 1} aclarando brevemente en el motivo que es del año pasado (NUNCA recomiendes 2022–2023 si pidió este año).` : '',
-    wantsRecent && !wantsThisYear ? `REGLA DE ACTUALIDAD: el usuario pidió títulos nuevos/recientes. Priorizá ${curYear} y ${curYear - 1} por encima de años más viejos.` : '',
+    wantsThisYear
+      ? `REGLA ESTRICTA DE AÑO: el usuario pidió títulos de ${curYear}. Priorizá primero títulos reales estrenados en ${curYear}. Solo si no existen 8 títulos reales de ${curYear} que encajen con el pedido, completá con ${curYear - 1} aclarando brevemente en el motivo que es del año pasado (NUNCA recomiendes 2022–2023 si pidió este año).`
+      : wantsRecent
+        ? `REGLA DE ACTUALIDAD: el usuario pidió títulos nuevos/recientes. Priorizá ${curYear} y ${curYear - 1} por encima de años más viejos.`
+        : 'REGLA DE RELEVANCIA: el usuario NO pidió que sean nuevas. Priorizá estrictamente qué mejor encaja con la trama, clima o gusto pedido, sin importar el año (pueden ser clásicos, de los 2000, de hace unos años o recientes). No ordenes por fecha.',
     freshCatalog ? `CATÁLOGO REAL VERIFICADO EN TMDB (usalo como referencia prioritaria si encaja con el pedido):\n${freshCatalog}` : '',
     tecaCatalog ? `TÍTULOS QUE LA COMUNIDAD DE TECA (ARGENTINA) ESTÁ CARGANDO AHORA (incluilos si encajan con el pedido):\n${tecaCatalog}` : '',
     excludeTeca && seen.length ? `NO recomiendes ninguno de estos títulos que la persona ya vio/leyó: ${seen.join('; ')}.` : '',
