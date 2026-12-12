@@ -250,7 +250,7 @@ function CatalogDetailSheet({ ctx, item, onClose, estados }) {
         <h3 className="h" style={{ fontSize: 19 }}>Reseñas en <Teca /></h3>
         {avg > 0 && (
           <span style={{ background: 'var(--lim)', boxShadow: 'inset 0 0 0 1.2px var(--ink)', borderRadius: 99, padding: '3px 10px', fontSize: 12, fontWeight: 800 }}>
-            {fmtStars(avg)}{reviews?.length ? ` · ${reviews.length}` : ''}
+            {fmtStars(avg)}
           </span>
         )}
       </div>
