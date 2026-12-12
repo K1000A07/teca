@@ -37,6 +37,19 @@ export function normDate(v) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
 }
 
+// Columnas mínimas de las exportaciones reales (si no están, el archivo no es de ahí)
+const LB_COLS = ['Date', 'Name', 'Year', 'Letterboxd URI']
+const GR_COLS = ['Book Id', 'Title', 'Author', 'My Rating', 'Date Added', 'Exclusive Shelf']
+const tiene = (rows, cols) => rows.length > 0 && cols.every((c) => c in rows[0])
+const LB_URI = /^https:\/\/(boxd\.it|letterboxd\.com)\//
+export const MIN_TITULOS_BONO = 2
+
+// Huella del archivo (SHA-256): el mismo archivo no da tecoins dos veces
+export async function huellaArchivo(file) {
+  const buf = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 function stars(v) {
   const n = Number(String(v || '').replace(',', '.'))
   if (!n || n < 0.5 || n > 5) return null
@@ -50,13 +63,16 @@ function fromLetterboxd(files) {
   const by = new Map()
   // Se une por título + año: la dirección (URI) del diario y de las reseñas es la de la entrada, no la de la película
   const key = (r) => `${norm(r.Name)}|${String(r.Year || '').trim()}`
-  const get = (r) => { const k = key(r); if (!by.has(k)) by.set(k, { title: r.Name, year: num(r.Year) }); return by.get(k) }
+  const get = (r) => { const k = key(r); if (!by.has(k)) by.set(k, { title: r.Name, year: num(r.Year) }); const o = by.get(k); if (!o.uri && LB_URI.test(r['Letterboxd URI'] || '')) o.uri = r['Letterboxd URI']; return o }
   for (const r of files.watched || []) if (r.Name) { const o = get(r); if (!o.fallback) o.fallback = normDate(r.Date) }
   for (const r of files.ratings || []) if (r.Name) { const o = get(r); o.stars = stars(r.Rating); if (!o.fallback) o.fallback = normDate(r.Date) }
   for (const r of files.reviews || []) if (r.Name) { const o = get(r); if (r.Review) o.review = clip(r.Review, 2000); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']); if (d) o.date = d }
   for (const r of files.diary || []) if (r.Name) { const o = get(r); if (!o.stars) o.stars = stars(r.Rating); const d = normDate(r['Watched Date']) || normDate(r.Date); if (d && (!o.date || d > o.date)) o.date = d }
-  return [...by.values()].filter((o) => o.title).map((o) => ({ kind: 'movie', title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || o.fallback || null, real: !!o.date, cover_url: null, pages: null }))
+  return [...by.values()].filter((o) => o.title && o.uri).map((o) => ({ kind: 'movie', uri: o.uri, title: o.title, creator: null, year: o.year, stars: o.stars || null, review: o.review || null, date: o.date || o.fallback || null, real: !!o.date, cover_url: null, pages: null }))
 }
+
+const NO_LB = 'Este archivo no es una exportación de Letterboxd. Bajalo de nuevo desde la web.'
+const NO_GR = 'Este archivo no es una exportación de Goodreads. Bajalo de nuevo desde la web.'
 
 export async function readLetterboxd(file) {
   const files = {}
@@ -66,12 +82,16 @@ export async function readLetterboxd(file) {
       // Solo los archivos principales: las carpetas deleted/, orphaned/, likes/ y lists/ traen otras cosas con los mismos nombres
       if (/(^|\/)(deleted|orphaned|likes|lists|watchlist)\//i.test(path) || path.startsWith('__MACOSX/')) continue
       const base = path.split('/').pop().toLowerCase()
-      if (['diary.csv', 'watched.csv', 'ratings.csv', 'reviews.csv'].includes(base)) files[base.replace('.csv', '')] = parseCSV(strFromU8(data))
+      if (['diary.csv', 'watched.csv', 'ratings.csv', 'reviews.csv'].includes(base)) {
+        const rows = parseCSV(strFromU8(data))
+        if (rows.length && !tiene(rows, LB_COLS)) throw new Error(NO_LB)
+        files[base.replace('.csv', '')] = rows
+      }
     }
-    if (!files.watched && !files.diary && !files.ratings) throw new Error('Ese .zip no parece ser el de Letterboxd')
+    if (!files.watched && !files.diary && !files.ratings) throw new Error(NO_LB)
   } else {
     const rows = parseCSV(await file.text())
-    if (!rows.length || !('Name' in rows[0])) throw new Error('Ese archivo no parece ser de Letterboxd')
+    if (!tiene(rows, LB_COLS)) throw new Error(NO_LB)
     const h = Object.keys(rows[0])
     files[h.includes('Review') ? 'reviews' : h.includes('Watched Date') ? 'diary' : h.includes('Rating') ? 'ratings' : 'watched'] = rows
   }
@@ -82,10 +102,10 @@ export async function readLetterboxd(file) {
 
 export async function readGoodreads(file) {
   const rows = parseCSV(await file.text())
-  if (!rows.length || !('Title' in rows[0]) || !('Author' in rows[0])) throw new Error('Ese archivo no parece ser de Goodreads')
+  if (!tiene(rows, GR_COLS)) throw new Error(NO_GR)
   const out = rows
-    .filter((r) => r.Title && (r['Exclusive Shelf'] ? r['Exclusive Shelf'] === 'read' : !!r['Date Read']))
-    .map((r) => ({ kind: 'book', title: r.Title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ''), creator: r.Author || null, year: num(r['Original Publication Year']) || num(r['Year Published']), stars: stars(r['My Rating']),
+    .filter((r) => r.Title && /^\d+$/.test(r['Book Id'] || '') && (r['Exclusive Shelf'] ? r['Exclusive Shelf'] === 'read' : !!r['Date Read']))
+    .map((r) => ({ kind: 'book', book_id: r['Book Id'], title: r.Title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ''), creator: r.Author || null, year: num(r['Original Publication Year']) || num(r['Year Published']), stars: stars(r['My Rating']),
       review: r['My Review'] ? clip(r['My Review'].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''), 2000) : null, date: normDate(r['Date Read']) || normDate(r['Date Added']), real: !!normDate(r['Date Read']), fromAdded: !normDate(r['Date Read']) && !!normDate(r['Date Added']), cover_url: null, pages: num(r['Number of Pages']), translate: true }))
   if (!out.length) throw new Error('No encontramos libros leídos en ese archivo')
   return out
@@ -155,7 +175,7 @@ export function prepare(list, existing, uid) {
     }
     const row = { user_id: uid, kind: o.kind, title: clip(o.title, 200), creator: o.creator ? clip(o.creator, 200) : null, year: o.year || null, cover_url: o.cover_url || null, pages: o.pages || null,
       stars: o.stars || null, review: o.review || null, genre: null, sin_fecha: !o.date, finished_at: date, imported: true, tilt: 0,
-      seen_where: null, format: null }
+      seen_where: null, format: null, uri: o.uri || null, book_id: o.book_id || null }
     byKey.set(k, row)
     rows.push(row)
     if (!o.date) sinFecha++

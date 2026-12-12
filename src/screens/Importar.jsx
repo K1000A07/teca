@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { Back, Sheet } from '../ui.jsx'
-import { IMPORT_COINS, THIS_YEAR, enrich, prepare, readGoodreads, readLetterboxd } from '../importar.js'
-import { insertItems, logImport } from '../cargas.js'
+import { IMPORT_COINS, MIN_TITULOS_BONO, THIS_YEAR, enrich, huellaArchivo, prepare, readGoodreads, readLetterboxd } from '../importar.js'
+import { logImport } from '../cargas.js'
 
 // "Importar lo que ya viste": Letterboxd (.zip/.csv) y Goodreads (.csv).
 // El tutorial se muestra la primera vez que se toca la fila de Ajustes (importar1 en tour_seen).
@@ -63,7 +63,7 @@ function Result({ r, onClose }) {
       </p>
       {r.deAgregado > 0 && <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}><b>{r.deAgregado}</b> {r.deAgregado === 1 ? 'libro no tenía' : 'libros no tenían'} fecha de lectura: {r.deAgregado === 1 ? 'le pusimos la fecha en que lo agregaste' : 'les pusimos la fecha en que los agregaste'} a Goodreads.</p>}
       {r.sinFecha > 0 && r.kind === 'book' && <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}><b>{r.sinFecha}</b> {r.sinFecha === 1 ? 'quedó sin fecha' : 'quedaron sin fecha'} (Goodreads no tiene ni la de lectura ni la de agregado) y no {r.sinFecha === 1 ? 'suma' : 'suman'} al ranking.</p>}
-      <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>{r.coins ? <b>+{r.coins} tecoins.</b> : 'Los tecoins de la importación ya los recibiste.'}</p>
+      <p className="body" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>{r.coins ? <b>+{r.coins} tecoins.</b> : r.ya ? 'Los tecoins de la importación ya los recibiste.' : r.n < MIN_TITULOS_BONO ? `Suma tecoins una importación con al menos ${MIN_TITULOS_BONO} títulos nuevos.` : 'Este archivo ya sumó tecoins en otra cuenta.'}</p>
       <p style={{ margin: '8px 0 0', fontWeight: 300, fontSize: 13, color: 'var(--gris)' }}>Revisá cada título: algunas reseñas o datos pueden no haber pasado.</p>
       <button className="btn" style={{ marginTop: 22 }} onClick={onClose}>Ver mi estante</button>
     </Sheet>
@@ -96,18 +96,20 @@ export function Importar({ ctx, first, desde }) {
     }
   }
 
-  async function run(read, fuente) {
+  async function run(read, fuente, file) {
     if (busy) return
     setBusy(true)
     try {
       const list = await read()
+      const huella = await huellaArchivo(file)
       const { rows, dup, fixes, sinFecha, deAgregado } = prepare(list, ctx.items, ctx.uid)
       if (rows.length) { setProg([0, rows.length]); await enrich(rows, (d, t) => setProg([d, t])); setProg(null) }
       let saved = []
       for (let i = 0; i < rows.length; i += 100) {
-        const { data, error } = await insertItems(rows.slice(i, i + 100).map((r) => ({ ...r, origen: 'importado' })))
+        // Los importados solo se pueden guardar con importar_titulos (supabase/58_importar_seguro.sql)
+        const { data, error } = await sb.rpc('importar_titulos', { p_fuente: fuente, p_huella: huella, p_filas: rows.slice(i, i + 100) })
         if (error) throw new Error('No se pudo guardar: ' + error.message)
-        saved = saved.concat(data)
+        saved = saved.concat(data || [])
       }
       if (saved.length) ctx.setItems((xs) => [...xs, ...saved])
       let fixed = 0
@@ -118,12 +120,13 @@ export function Importar({ ctx, first, desde }) {
         }))
       }
       let coins = 0
-      if (saved.length) {
-        const { data } = await sb.rpc('reclamar_importar', { p_fuente: fuente })
+      if (saved.length >= MIN_TITULOS_BONO) {
+        const { data } = await sb.rpc('reclamar_importar', { p_fuente: fuente, p_huella: huella })
         coins = data || 0
         if (coins) ctx.setProfile((p) => ({ ...p, bonus_coins: (p.bonus_coins || 0) + coins, importar_hecha: true, [fuente === 'goodreads' ? 'importar_goodreads' : 'importar_letterboxd']: true }))
       }
-      setRes({ n: saved.length, dup, fixed, sinFecha, deAgregado, coins, kind: list[0]?.kind })
+      const ya = !!ctx.profile[fuente === 'goodreads' ? 'importar_goodreads' : 'importar_letterboxd']
+      setRes({ ya, n: saved.length, dup, fixed, sinFecha, deAgregado, coins, kind: list[0]?.kind })
       logImport({ user_id: ctx.uid, fuente, desde: desde || null, cargados: saved.length, duplicados: dup || 0, completados: fixed, sin_fecha: sinFecha || 0, tecoins: coins })
     } catch (e) {
       ctx.say(e.message || 'No se pudo importar')
@@ -159,7 +162,7 @@ export function Importar({ ctx, first, desde }) {
     setProg(null)
     setBusy(false)
   }
-  const pick = (read, fuente) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f), fuente) }
+  const pick = (read, fuente) => (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => read(f), fuente, f) }
 
   return (
     <div>
