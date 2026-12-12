@@ -380,20 +380,24 @@ function detectPromptKind(prompt) {
   return null
 }
 
-function detectRecency(prompt, refine, curYear) {
+function detectRecency(prompt, newestFilter, curYear) {
   const clean = (prompt || '').replace(/\b(nueva\s+york|nuevo\s+m[eé]xico|nueva\s+zelanda|nueva\s+orleans|nueva\s+jersey|nueva\s+inglaterra|nuevo\s+mundo|nueva\s+vida|nueva\s+casa|nueva\s+familia|nueva\s+escuela)\b/gi, '')
   const wantsThisYear = new RegExp(`\\beste a[ñn]o\\b|\\b${curYear}\\b|\\ben cines\\b|\\bcartelera\\b|reci[eé]n estrenad|\\bestrenos?\\b`, 'i').test(clean)
-  const wantsRecent = wantsThisYear || refine === 'newest' || /\b(nuevas?|nuevos?|recientes?|actuales?|últimas?|ultimas?|últimos?|ultimos?)\b/i.test(clean)
-  return { wantsThisYear, wantsRecent }
+  const promptWantsRecent = wantsThisYear || /\b(nuevas?|nuevos?|recientes?|actuales?|últimas?|ultimas?|últimos?|ultimos?)\b/i.test(clean)
+  const wantsRecent = promptWantsRecent || !!newestFilter
+  return { wantsThisYear, promptWantsRecent, wantsRecent }
 }
 
-async function fetchFreshTmdbContext(prompt, refine, tmdbKey, curYear, today) {
+async function fetchFreshTmdbContext(prompt, newestFilter, tmdbKey, curYear, today) {
   const pKind = detectPromptKind(prompt)
   if (!tmdbKey || pKind === 'book') return ''
 
   const country = PROMPT_COUNTRIES.find(([, re]) => re.test(prompt))?.[0] || null
-  const { wantsThisYear, wantsRecent } = detectRecency(prompt, refine, curYear)
-  if (!wantsRecent && !country) return ''
+  const { wantsThisYear, promptWantsRecent } = detectRecency(prompt, newestFilter, curYear)
+  // Solo inyectamos estrenos genéricos de TMDB si el usuario pidió actualidad/estrenos en su texto o un país concreto
+  // (no cuando solo tocó el chip "Más nuevas" sobre un tema específico como "Navidad en Nueva York")
+  if (!promptWantsRecent && !country) return ''
+  const wantsRecent = promptWantsRecent || !!newestFilter
 
   const kind = pKind === 'show' ? 'tv' : 'movie'
   const dateField = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
@@ -496,45 +500,57 @@ export async function handleIa(req, res, nowPlaying) {
   const seen = Array.isArray(body.seen) ? body.seen.slice(0, 180) : []
   const saved = Array.isArray(body.saved) ? body.saved.slice(0, 80) : []
   const favs = Array.isArray(body.favs) ? body.favs.slice(0, 20) : []
-  const prevShown = Array.isArray(body.exclude) ? body.exclude.slice(0, 30) : []
+  const prevShown = Array.isArray(body.exclude) ? body.exclude.slice(0, 80) : []
+  const prevIds = new Set((Array.isArray(body.excludeIds) ? body.excludeIds : []).map((x) => Number(x)).filter(Boolean))
   const refine = String(body.refine || '').trim()
+  const filters = body.filters && typeof body.filters === 'object' ? body.filters : {}
+  const filterNewest = !!(filters.newest || refine === 'newest')
+  const filterNetflix = !!(filters.netflix || refine === 'netflix')
+  const wantsAlt = !!(body.alt || refine === 'alt' || prevShown.length > 0)
 
   const now = new Date()
   const curYear = now.getFullYear()
   const today = now.toISOString().slice(0, 10)
   const tmdbKey = getTmdbKey()
   const country = PROMPT_COUNTRIES.find(([, re]) => re.test(prompt))?.[0] || null
-  const { wantsThisYear, wantsRecent } = detectRecency(prompt, refine, curYear)
+  const { wantsThisYear, promptWantsRecent, wantsRecent } = detectRecency(prompt, filterNewest, curYear)
   const [freshCatalog, tecaCatalog] = await Promise.all([
-    fetchFreshTmdbContext(prompt, refine, tmdbKey, curYear, today).catch(() => ''),
-    (wantsRecent || country === 'AR') ? fetchTecaCommunityContext(token, prompt).catch(() => '') : Promise.resolve(''),
+    fetchFreshTmdbContext(prompt, filterNewest, tmdbKey, curYear, today).catch(() => ''),
+    (promptWantsRecent || country === 'AR') ? fetchTecaCommunityContext(token, prompt).catch(() => '') : Promise.resolve(''),
   ])
 
-  const refineLine = refine === 'newest'
-    ? `PRIORIDAD: títulos muy recientes (${curYear - 1} y ${curYear}).`
-    : refine === 'netflix'
-      ? 'PRIORIDAD: títulos que suelen estar en Netflix Argentina.'
-      : refine === 'alt'
-        ? 'Dame opciones completamente distintas a las anteriores.'
-        : refine ? `Ajuste del usuario: ${refine}` : ''
+  const wantCount = (filterNetflix || wantsAlt) ? 12 : 8
+  const filterRules = []
+  if (filterNewest) {
+    filterRules.push(`FILTRO "MÁS NUEVAS" ACTIVO: entre títulos que CUMPLAN AL 100% con la temática, lugar y clima pedidos por el usuario, elegí los más recientes posibles (preferentemente ${curYear - 5}–${curYear}). NUNCA sacrifiques ni cambies el tema pedido solo para meter un estreno de ${curYear}.`)
+  }
+  if (filterNetflix) {
+    filterRules.push('FILTRO "EN NETFLIX" ACTIVO: recomendá EXCLUSIVAMENTE títulos que estén disponibles en Netflix Argentina (priorizá producciones originales de Netflix o títulos muy conocidos del catálogo de Netflix AR) y que cumplan con el pedido.')
+  }
+  if (wantsAlt && prevShown.length) {
+    filterRules.push('BOTÓN "DAME OTRAS" ACTIVO: el usuario quiere opciones COMPLETAMENTE DISTINTAS a las anteriores. Buscá joyas menos obvias, otros directores/autores y otros títulos que encajen igual de bien con el pedido.')
+  }
 
   const systemPrompt = [
     'Sos el curador cultural de teca (app argentina de libros, películas y series). Hablás en castellano rioplatense cálido y conciso.',
     `FECHA ACTUAL: ${today} (año en curso: ${curYear}). Cuando el usuario diga "este año", "actual", "en cines" o "recién estrenada", se refiere estrictamente a ${curYear}.`,
-    'Devolvé SIEMPRE un JSON válido con el formato: {"items":[{"kind":"movie"|"show"|"book","title":"título en español o conocido en Argentina","original_title":"título original si difiere","creator":"director o autor","year":2026,"reason":"1 sola frase corta (máx 115 caracteres), cálida y sin spoilers de por qué encaja"}]}.',
-    'Devolvé exactamente 8 opciones reales que existan (NUNCA inventes títulos), ordenadas de mejor a menor coincidencia con lo pedido.',
+    'Devolvé SIEMPRE un JSON válido con el formato: {"items":[{"kind":"movie"|"show"|"book","title":"título en español o conocido en Argentina","original_title":"título original si difiere","creator":"director o autor","year":2024,"reason":"1 sola frase corta (máx 115 caracteres), cálida y sin spoilers de por qué encaja"}]}.',
+    `Devolvé exactamente ${wantCount} opciones reales que existan (NUNCA inventes títulos), ordenadas de mejor a menor coincidencia con lo pedido.`,
+    'REGLA NÚMERO 1 (FIDELIDAD TEMÁTICA): cada recomendación TIENE que cumplir realmente con el tema, lugar, época o clima que pidió la persona (por ejemplo, si pidió Navidad en Nueva York, todas deben transcurrir en Navidad y/o Nueva York). Jamás metas títulos populares que no tengan nada que ver.',
     'Si el usuario pide pelis, devolvé solo "movie". Si pide series, solo "show". Si pide libros, solo "book". Si no aclara, podés mezclar.',
     wantsThisYear
-      ? `REGLA ESTRICTA DE AÑO: el usuario pidió títulos de ${curYear}. Priorizá primero títulos reales estrenados en ${curYear}. Solo si no existen 8 títulos reales de ${curYear} que encajen con el pedido, completá con ${curYear - 1} aclarando brevemente en el motivo que es del año pasado (NUNCA recomiendes 2022–2023 si pidió este año).`
-      : wantsRecent
-        ? `REGLA DE ACTUALIDAD: el usuario pidió títulos nuevos/recientes. Priorizá ${curYear} y ${curYear - 1} por encima de años más viejos.`
-        : 'REGLA DE RELEVANCIA: el usuario NO pidió que sean nuevas. Priorizá estrictamente qué mejor encaja con la trama, clima o gusto pedido, sin importar el año (pueden ser clásicos, de los 2000, de hace unos años o recientes). No ordenes por fecha.',
-    freshCatalog ? `CATÁLOGO REAL VERIFICADO EN TMDB (usalo como referencia prioritaria si encaja con el pedido):\n${freshCatalog}` : '',
-    tecaCatalog ? `TÍTULOS QUE LA COMUNIDAD DE TECA (ARGENTINA) ESTÁ CARGANDO AHORA (incluilos si encajan con el pedido):\n${tecaCatalog}` : '',
+      ? `REGLA ESTRICTA DE AÑO: el usuario pidió títulos de ${curYear}. Priorizá primero títulos reales estrenados en ${curYear}. Solo si no existen suficientes de ${curYear} que encajen con el pedido, completá con ${curYear - 1} aclarando brevemente en el motivo que es del año pasado (NUNCA recomiendes 2022–2023 si pidió este año).`
+      : promptWantsRecent
+        ? `REGLA DE ACTUALIDAD: el usuario pidió títulos nuevos/recientes. Priorizá ${curYear} y ${curYear - 1} por encima de años más viejos, siempre respetando el tema pedido.`
+        : !filterNewest
+          ? 'REGLA DE RELEVANCIA: el usuario NO pidió que sean nuevas. Priorizá estrictamente qué mejor encaja con la trama, clima o gusto pedido, sin importar el año (pueden ser clásicos, de los 2000, de hace unos años o recientes). No ordenes por fecha.'
+          : '',
+    ...filterRules,
+    freshCatalog ? `ESTRENOS RECIENTES VERIFICADOS EN TMDB (SOLO usalos si encajan 100% con el tema/lugar/género pedido por el usuario; si no coinciden con el tema, IGNORÁ esta lista por completo y recomendá de tu conocimiento):\n${freshCatalog}` : '',
+    tecaCatalog ? `TÍTULOS QUE LA COMUNIDAD DE TECA (ARGENTINA) ESTÁ CARGANDO AHORA (SOLO incluilos si encajan 100% con el pedido):\n${tecaCatalog}` : '',
     excludeTeca && seen.length ? `NO recomiendes ninguno de estos títulos que la persona ya vio/leyó: ${seen.join('; ')}.` : '',
-    prevShown.length ? `NO repitas estas opciones ya mostradas: ${prevShown.join('; ')}.` : '',
+    prevShown.length ? `PROHIBIDO REPETIR estos títulos ya mostrados antes (devolvé otros completamente distintos): ${prevShown.join('; ')}.` : '',
     favs.length ? `Referencia de gusto de la persona (sus favoritos): ${favs.join('; ')}.` : '',
-    refineLine,
   ].filter(Boolean).join('\n')
 
   try {
@@ -544,8 +560,8 @@ export async function handleIa(req, res, nowPlaying) {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.75,
-        maxOutputTokens: 2048,
+        temperature: wantsAlt ? 0.88 : 0.72,
+        maxOutputTokens: 2600,
       },
     })
 
@@ -583,7 +599,7 @@ export async function handleIa(req, res, nowPlaying) {
       parsed = m ? JSON.parse(m[0]) : {}
     }
 
-    const candidates = Array.isArray(parsed.items) ? parsed.items.slice(0, 9) : []
+    const candidates = Array.isArray(parsed.items) ? parsed.items.slice(0, wantCount) : []
     const playing = tmdbKey ? await nowPlaying(tmdbKey).catch(() => new Set()) : new Set()
 
     const seenSet = new Set(seen.map((t) => norm(String(t).replace(/\s*\(\d{4}\)$/, ''))))
@@ -601,35 +617,38 @@ export async function handleIa(req, res, nowPlaying) {
       return verifyMovieOrShow(c, tmdbKey, playing)
     }))).filter(Boolean)
 
-    // Filtro final en código para garantizar 0 duplicados y exclusión real de tu teca
+    // Filtro final en código para garantizar 0 duplicados, 0 repetidos en "Dame otras" y exclusión real de tu teca
     const uniq = new Set()
     const out = []
     for (const it of verified) {
-      const k = `${it.kind}|${norm(it.title)}`
+      const nTitle = norm(it.title)
+      const nOrig = it.original_title ? norm(it.original_title) : ''
+      const k = `${it.kind}|${nTitle}`
       if (uniq.has(k)) continue
-      if (prevSet.has(norm(it.title))) continue
-      const inTeca = seenSet.has(norm(it.title)) || (it.original_title && seenSet.has(norm(it.original_title)))
+      if (prevSet.has(nTitle) || (nOrig && prevSet.has(nOrig)) || (it.tmdb_id && prevIds.has(Number(it.tmdb_id)))) continue
+      const inTeca = seenSet.has(nTitle) || (nOrig && seenSet.has(nOrig))
       if (excludeTeca && inTeca) continue
       uniq.add(k)
-      const isSaved = savedSet.has(norm(it.title)) || (it.original_title && savedSet.has(norm(it.original_title)))
-      if (refine === 'netflix' && it.kind !== 'book' && !(it.providers?.flatrate || []).some((p) => p.name === 'Netflix')) {
-        // si pidió solo Netflix y TMDB confirma que no está, lo dejamos para el final
+      const isSaved = savedSet.has(nTitle) || (nOrig && savedSet.has(nOrig))
+      const onNetflix = it.kind !== 'book' && (it.providers?.flatrate || []).some((p) => p.name === 'Netflix')
+      if (filterNetflix && it.kind !== 'book' && !onNetflix) {
         it._deprioritize = true
       }
       out.push({ ...it, in_teca: !!inTeca, is_saved: !!isSaved })
     }
 
-    out.sort((a, b) => {
+    // Si pidió "En Netflix" y TMDB confirmó títulos realmente en Netflix AR, mostramos solo esos (si hay 0 confirmados, dejamos los sugeridos)
+    const netflixHits = filterNetflix ? out.filter((x) => !x._deprioritize) : []
+    const pool = (filterNetflix && netflixHits.length > 0) ? netflixHits : out
+
+    pool.sort((a, b) => {
       if (!!a._deprioritize !== !!b._deprioritize) return !!a._deprioritize - !!b._deprioritize
       if (wantsRecent) {
-        const ya = (a.year || 0) >= curYear ? 2 : (a.year || 0) === curYear - 1 ? 1 : 0
-        const yb = (b.year || 0) >= curYear ? 2 : (b.year || 0) === curYear - 1 ? 1 : 0
-        if (ya !== yb) return yb - ya
         if ((a.year || 0) !== (b.year || 0)) return (b.year || 0) - (a.year || 0)
       }
       return !!b.is_saved - !!a.is_saved
     })
-    const finalItems = out.slice(0, 6).map(({ _deprioritize, ...x }) => x)
+    const finalItems = pool.slice(0, 6).map(({ _deprioritize, ...x }) => x)
     return res.status(200).json({ items: finalItems })
   } catch (e) {
     console.error('IA handler error', e)

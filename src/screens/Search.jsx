@@ -352,7 +352,9 @@ export function Search({ ctx }) {
   const [aiStep, setAiStep] = useState(0)
   const [aiResults, setAiResults] = useState([])
   const [aiError, setAiError] = useState('')
-  const [aiRefine, setAiRefine] = useState(null)
+  const [aiNewest, setAiNewest] = useState(false)
+  const [aiNetflix, setAiNetflix] = useState(false)
+  const aiShownRef = useRef({ titles: [], ids: [] })
   const [listening, setListening] = useState(false)
   const recogRef = useRef(null)
   const runAiRef = useRef(null)
@@ -439,13 +441,30 @@ export function Search({ ctx }) {
   }, [q, tipo])
 
   // 5) Preguntale a teca (IA con Gemini)
-  async function runAi(customPrompt, refine = null, excludeOverride = null) {
+  async function runAi(customPrompt, opts = {}) {
     const prompt = (customPrompt ?? aiText).trim()
     if (prompt.length < 3) return ctx.say('Contame qué tenés ganas de ver o leer')
+    const isFreshPrompt = opts.fresh ?? (!opts.alt && opts.newest === undefined && opts.netflix === undefined && opts.excludeTeca === undefined)
+    const nextNewest = isFreshPrompt ? false : (opts.newest ?? aiNewest)
+    const nextNetflix = isFreshPrompt ? false : (opts.netflix ?? aiNetflix)
+    const excl = opts.excludeTeca !== undefined ? opts.excludeTeca : aiExcludeTeca
+
+    if (isFreshPrompt || opts.newest !== undefined || opts.netflix !== undefined) {
+      aiShownRef.current = { titles: [], ids: [] }
+    } else if (opts.alt) {
+      const addTitles = aiResults.flatMap((x) => [x.title, x.original_title].filter(Boolean))
+      const addIds = aiResults.map((x) => x.tmdb_id).filter(Boolean)
+      aiShownRef.current = {
+        titles: [...new Set([...aiShownRef.current.titles, ...addTitles])].slice(-60),
+        ids: [...new Set([...aiShownRef.current.ids, ...addIds])].slice(-60),
+      }
+    }
+
     setMode('ai')
     setAiText(prompt)
     setAiActiveQ(prompt)
-    setAiRefine(refine)
+    setAiNewest(nextNewest)
+    setAiNetflix(nextNetflix)
     setAiError('')
     setAiLoading(true)
     setAiStep(0)
@@ -455,21 +474,29 @@ export function Search({ ctx }) {
     try {
       const { data: sess } = await sb.auth.getSession()
       const token = sess?.session?.access_token
-      const excl = excludeOverride !== null ? excludeOverride : aiExcludeTeca
       const seen = ctx.items.slice(0, 180).map((i) => (i.year ? `${i.title} (${i.year})` : i.title))
       const favs = ctx.items.filter((i) => Number(i.stars) >= 4.5).slice(0, 18).map((i) => i.title)
       const savedTitles = [...ctx.saved.map((s) => s.title), ...ctx.pend.map((p) => p.title)].slice(0, 80)
-      const prevShown = refine === 'alt' ? aiResults.map((x) => x.title) : []
 
       const r = await fetch('/api/search?tipo=ia', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ prompt, seen, favs, saved: savedTitles, exclude: prevShown, excludeTeca: excl, refine }),
+        body: JSON.stringify({
+          prompt,
+          seen,
+          favs,
+          saved: savedTitles,
+          exclude: opts.alt ? aiShownRef.current.titles : [],
+          excludeIds: opts.alt ? aiShownRef.current.ids : [],
+          excludeTeca: excl,
+          filters: { newest: nextNewest, netflix: nextNetflix },
+          alt: !!opts.alt,
+        }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || 'No se pudo buscar ahora')
       setAiResults(Array.isArray(j.items) ? j.items : [])
-      if (!j.items?.length) setAiError('No encontramos opciones nuevas con eso. Probá cambiando algún detalle.')
+      if (!j.items?.length) setAiError('No encontramos más opciones nuevas con estos filtros. Probá sacando algún filtro o cambiando el pedido.')
     } catch (e) {
       setAiError(e.message || 'Algo falló al buscar opciones.')
       setAiResults([])
@@ -640,7 +667,7 @@ export function Search({ ctx }) {
                   <button
                     className={`chip ${aiExcludeTeca ? 'lim' : ''}`}
                     style={{ padding: '5px 10px', fontSize: 11.5 }}
-                    onClick={() => { const next = !aiExcludeTeca; setAiExcludeTeca(next); runAi(aiActiveQ, aiRefine, next) }}
+                    onClick={() => { const next = !aiExcludeTeca; setAiExcludeTeca(next); runAi(aiActiveQ, { excludeTeca: next }) }}
                   >
                     {aiExcludeTeca ? '✓ Sin las de tu teca' : 'Incluyendo tu teca'}
                   </button>
@@ -650,7 +677,7 @@ export function Search({ ctx }) {
               {aiError && (
                 <div style={{ padding: 14, borderRadius: 16, background: 'var(--cell)', fontSize: 13.5 }}>
                   <div>{aiError}</div>
-                  <button className="chip lim" style={{ marginTop: 10, padding: '6px 12px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, aiRefine)}>Probar de nuevo</button>
+                  <button className="chip lim" style={{ marginTop: 10, padding: '6px 12px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { newest: aiNewest, netflix: aiNetflix })}>Probar de nuevo</button>
                 </div>
               )}
 
@@ -692,11 +719,17 @@ export function Search({ ctx }) {
                 })}
               </div>
 
-              {aiResults.length > 0 && (
+              {(aiResults.length > 0 || aiNewest || aiNetflix) && (
                 <div className="row" style={{ gap: 6, overflowX: 'auto', marginTop: 14, paddingBottom: 4, scrollbarWidth: 'none' }}>
-                  <button className={`chip ${aiRefine === 'newest' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'newest')}>Más nuevas</button>
-                  <button className={`chip ${aiRefine === 'netflix' ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'netflix')}>En Netflix</button>
-                  <button className="chip" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, 'alt')}>Dame otras</button>
+                  <button className={`chip ${aiNewest ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { newest: !aiNewest })}>
+                    {aiNewest ? '✓ ' : ''}Más nuevas
+                  </button>
+                  {(!aiResults.length || aiResults.some((x) => x.kind !== 'book')) && (
+                    <button className={`chip ${aiNetflix ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { netflix: !aiNetflix })}>
+                      {aiNetflix ? '✓ ' : ''}En Netflix
+                    </button>
+                  )}
+                  <button className="chip" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { alt: true })}>Dame otras</button>
                 </div>
               )}
             </div>
