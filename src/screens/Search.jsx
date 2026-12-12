@@ -352,8 +352,6 @@ export function Search({ ctx }) {
   const [aiStep, setAiStep] = useState(0)
   const [aiResults, setAiResults] = useState([])
   const [aiError, setAiError] = useState('')
-  const [aiNewest, setAiNewest] = useState(false)
-  const [aiNetflix, setAiNetflix] = useState(false)
   const aiShownRef = useRef({ titles: [], ids: [] })
   const [listening, setListening] = useState(false)
   const recogRef = useRef(null)
@@ -444,12 +442,10 @@ export function Search({ ctx }) {
   async function runAi(customPrompt, opts = {}) {
     const prompt = (customPrompt ?? aiText).trim()
     if (prompt.length < 3) return ctx.say('Contame qué tenés ganas de ver o leer')
-    const isFreshPrompt = opts.fresh ?? (!opts.alt && opts.newest === undefined && opts.netflix === undefined && opts.excludeTeca === undefined)
-    const nextNewest = isFreshPrompt ? false : (opts.newest ?? aiNewest)
-    const nextNetflix = isFreshPrompt ? false : (opts.netflix ?? aiNetflix)
+    const isFreshPrompt = opts.fresh ?? (!opts.alt && opts.excludeTeca === undefined)
     const excl = opts.excludeTeca !== undefined ? opts.excludeTeca : aiExcludeTeca
 
-    if (isFreshPrompt || opts.newest !== undefined || opts.netflix !== undefined) {
+    if (isFreshPrompt) {
       aiShownRef.current = { titles: [], ids: [] }
     } else if (opts.alt) {
       const addTitles = aiResults.flatMap((x) => [x.title, x.original_title].filter(Boolean))
@@ -463,8 +459,6 @@ export function Search({ ctx }) {
     setMode('ai')
     setAiText(prompt)
     setAiActiveQ(prompt)
-    setAiNewest(nextNewest)
-    setAiNetflix(nextNetflix)
     setAiError('')
     setAiLoading(true)
     setAiStep(0)
@@ -489,14 +483,13 @@ export function Search({ ctx }) {
           exclude: opts.alt ? aiShownRef.current.titles : [],
           excludeIds: opts.alt ? aiShownRef.current.ids : [],
           excludeTeca: excl,
-          filters: { newest: nextNewest, netflix: nextNetflix },
           alt: !!opts.alt,
         }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || 'No se pudo buscar ahora')
       setAiResults(Array.isArray(j.items) ? j.items : [])
-      if (!j.items?.length) setAiError('No encontramos más opciones nuevas con estos filtros. Probá sacando algún filtro o cambiando el pedido.')
+      if (!j.items?.length) setAiError('No encontramos más opciones nuevas con ese pedido. Probá cambiando algún detalle arriba.')
     } catch (e) {
       setAiError(e.message || 'Algo falló al buscar opciones.')
       setAiResults([])
@@ -677,7 +670,7 @@ export function Search({ ctx }) {
               {aiError && (
                 <div style={{ padding: 14, borderRadius: 16, background: 'var(--cell)', fontSize: 13.5 }}>
                   <div>{aiError}</div>
-                  <button className="chip lim" style={{ marginTop: 10, padding: '6px 12px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { newest: aiNewest, netflix: aiNetflix })}>Probar de nuevo</button>
+                  <button className="chip lim" style={{ marginTop: 10, padding: '6px 12px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { fresh: true })}>Probar de nuevo</button>
                 </div>
               )}
 
@@ -719,17 +712,9 @@ export function Search({ ctx }) {
                 })}
               </div>
 
-              {(aiResults.length > 0 || aiNewest || aiNetflix) && (
-                <div className="row" style={{ gap: 6, overflowX: 'auto', marginTop: 14, paddingBottom: 4, scrollbarWidth: 'none' }}>
-                  <button className={`chip ${aiNewest ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { newest: !aiNewest })}>
-                    {aiNewest ? '✓ ' : ''}Más nuevas
-                  </button>
-                  {(!aiResults.length || aiResults.some((x) => x.kind !== 'book')) && (
-                    <button className={`chip ${aiNetflix ? 'lim' : ''}`} style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { netflix: !aiNetflix })}>
-                      {aiNetflix ? '✓ ' : ''}En Netflix
-                    </button>
-                  )}
-                  <button className="chip" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => runAi(aiActiveQ, { alt: true })}>Dame otras</button>
+              {aiResults.length > 0 && (
+                <div style={{ marginTop: 14 }}>
+                  <button className="btn white" style={{ padding: '12px 16px', fontSize: 14 }} onClick={() => runAi(aiActiveQ, { alt: true })}>Dame otras</button>
                 </div>
               )}
             </div>

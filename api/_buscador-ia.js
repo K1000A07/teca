@@ -519,13 +519,26 @@ export async function handleIa(req, res, nowPlaying) {
     (promptWantsRecent || country === 'AR') ? fetchTecaCommunityContext(token, prompt).catch(() => '') : Promise.resolve(''),
   ])
 
-  const wantCount = (filterNetflix || wantsAlt) ? 12 : 8
+const PROMPT_PLATFORMS = [
+  ['Netflix', /\bnetflix\b/i],
+  ['Prime Video', /\b(?:prime\s*video|amazon\s*prime|en\s+prime)\b/i],
+  ['Disney+', /\bdisney\+?\b/i],
+  ['Max', /\b(?:hbo\s*max|en\s+max|hbo)\b/i],
+  ['Apple TV+', /\bapple\s*tv\+?\b/i],
+  ['Mubi', /\bmubi\b/i],
+  ['Paramount+', /\bparamount\+?\b/i],
+  ['Flow', /\ben\s+flow\b/i],
+  ['Mercado Play', /\bmercado\s*play\b/i],
+]
+
+  const wantedPlatform = PROMPT_PLATFORMS.find(([, re]) => re.test(prompt))?.[0] || (filterNetflix ? 'Netflix' : null)
+  const wantCount = (wantedPlatform || wantsAlt) ? 12 : 8
   const filterRules = []
   if (filterNewest) {
     filterRules.push(`FILTRO "MÁS NUEVAS" ACTIVO: entre títulos que CUMPLAN AL 100% con la temática, lugar y clima pedidos por el usuario, elegí los más recientes posibles (preferentemente ${curYear - 5}–${curYear}). NUNCA sacrifiques ni cambies el tema pedido solo para meter un estreno de ${curYear}.`)
   }
-  if (filterNetflix) {
-    filterRules.push('FILTRO "EN NETFLIX" ACTIVO: recomendá EXCLUSIVAMENTE títulos que estén disponibles en Netflix Argentina (priorizá producciones originales de Netflix o títulos muy conocidos del catálogo de Netflix AR) y que cumplan con el pedido.')
+  if (wantedPlatform) {
+    filterRules.push(`PLATAFORMA PEDIDA ("${wantedPlatform}"): priorizá títulos disponibles en ${wantedPlatform} Argentina que cumplan con el pedido.`)
   }
   if (wantsAlt && prevShown.length) {
     filterRules.push('BOTÓN "DAME OTRAS" ACTIVO: el usuario quiere opciones COMPLETAMENTE DISTINTAS a las anteriores. Buscá joyas menos obvias, otros directores/autores y otros títulos que encajen igual de bien con el pedido.')
@@ -630,16 +643,16 @@ export async function handleIa(req, res, nowPlaying) {
       if (excludeTeca && inTeca) continue
       uniq.add(k)
       const isSaved = savedSet.has(nTitle) || (nOrig && savedSet.has(nOrig))
-      const onNetflix = it.kind !== 'book' && (it.providers?.flatrate || []).some((p) => p.name === 'Netflix')
-      if (filterNetflix && it.kind !== 'book' && !onNetflix) {
+      const onWanted = wantedPlatform && it.kind !== 'book' && (it.providers?.flatrate || []).some((p) => p.name === wantedPlatform)
+      if (wantedPlatform && it.kind !== 'book' && !onWanted) {
         it._deprioritize = true
       }
       out.push({ ...it, in_teca: !!inTeca, is_saved: !!isSaved })
     }
 
-    // Si pidió "En Netflix" y TMDB confirmó títulos realmente en Netflix AR, mostramos solo esos (si hay 0 confirmados, dejamos los sugeridos)
-    const netflixHits = filterNetflix ? out.filter((x) => !x._deprioritize) : []
-    const pool = (filterNetflix && netflixHits.length > 0) ? netflixHits : out
+    // Si pidió una plataforma en el texto (ej. "en Max", "en Netflix") y TMDB confirmó títulos ahí en AR, priorizamos solo esos
+    const platHits = wantedPlatform ? out.filter((x) => !x._deprioritize) : []
+    const pool = (wantedPlatform && platHits.length > 0) ? platHits : out
 
     pool.sort((a, b) => {
       if (!!a._deprioritize !== !!b._deprioritize) return !!a._deprioritize - !!b._deprioritize
